@@ -34,10 +34,18 @@ class Partial(Generic[F]):
                 raise ValueError(msg)
         return str(value)
 
-    async def _fetch(self, resolver: Resolver | None, **parents: str) -> F:
-        """Resolve this partial to its full model. Phase 3 fills this in."""
-        msg = "phase 3"
-        raise NotImplementedError(msg)
+    async def _fetch(self: Partial[F], resolver: Resolver | None, **parents: str) -> F:
+        """Resolve this partial to its full model through `resolver` or the active one."""
+        from dispyre.resolve import _active  # noqa: PLC0415
+
+        active = resolver or _active.get()
+        if active is None:
+            msg = (
+                "No resolver is active. Call dispyre.use(Resolver(api)) before creating "
+                "the tasks that call fetch, or pass fetch(resolver=...)."
+            )
+            raise RuntimeError(msg)
+        return await active.resolve(self, **parents)
 
 
 @dataclass(frozen=True, slots=True)

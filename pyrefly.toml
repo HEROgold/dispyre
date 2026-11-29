@@ -1,4 +1,4 @@
 project-includes = ["src"]
 project-excludes = ["tests/**", "**/__pycache__/**"]
 python-version = "3.11"
-search-path = ["scripts", "."]
+search-path = ["src", "scripts", "."]
