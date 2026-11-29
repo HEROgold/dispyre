@@ -169,6 +169,19 @@ class Plan:
         self.items.setdefault(page, []).append(item)
 
 
+@dataclass
+class ExampleModel:
+    """Fields merged from every example that names the same payload."""
+
+    name: str
+    page: str
+    anchor: str
+    op: int | None = None
+    fields: dict[str, tuple[str, int]] = field(default_factory=dict)
+    seen: int = 0
+    nested: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+
 def module_of(page: str) -> str:
     """`topics/rate-limits` -> `rate_limits`; `events/webhook-events` -> `webhook_events`."""
     return page.rpartition("/")[2].replace("-", "_")
@@ -261,19 +274,6 @@ def infer(value: Any, key: str) -> str:  # noqa: ANN401
     if isinstance(value, list):
         return f"list[{infer(value[0], key)}]" if value else "list[Any]"
     return "dict[str, Any]"
-
-
-@dataclass
-class ExampleModel:
-    """Fields merged from every example that names the same payload."""
-
-    name: str
-    page: str
-    anchor: str
-    op: int | None = None
-    fields: dict[str, tuple[str, int]] = field(default_factory=dict)
-    seen: int = 0
-    nested: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 def example_name(title: str) -> str:

@@ -129,22 +129,24 @@ class Registry:
             self.by_anchor.setdefault((table.page, anchor), target)
 
 
-# --- fetching ---------------------------------------------------------------
+@dataclass
+class Rule:
+    """One computed constant, such as `all_channels(guild_id) = guild_id - 1`."""
+
+    name: str
+    param: str
+    op: str
+    offset: int
+    doc: str
 
 
-def fetch(url: str) -> str:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310
-    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
-        return response.read().decode("utf-8")
+@dataclass
+class Computed:
+    """A table of constants derived from a parameter, rendered as static methods."""
 
-
-def load_page(path: str, *, offline: bool) -> str | None:
-    """Return a page's markdown by docs path (`resources/user`), using the cache."""
-    cached = CACHE_DIR / f"{path.replace('/', '__')}.md"
-    if not offline:
-        print(f"fetching {path}")
-        cached.write_text(fetch(f"{DOCS_ROOT}/developers/{path}.md"), "utf-8")
-    return cached.read_text("utf-8") if cached.exists() else None
+    name: str
+    table: Table
+    rules: list[Rule] = field(default_factory=list)
 
 
 # --- text helpers -----------------------------------------------------------
@@ -161,6 +163,75 @@ ASCII = {
     0x2026: "...",  # horizontal ellipsis
     0x00A0: " ",  # no-break space
 }
+
+
+@dataclass
+class Member:
+    """One member of a generated enum."""
+
+    name: str
+    value: str
+    doc: str
+
+
+@dataclass
+class Enum:
+    """An enum generated from a value/name table."""
+
+    name: str
+    base: str
+    table: Table
+    members: list[Member] = field(default_factory=list)
+
+
+@dataclass
+class Endpoint:
+    """One endpoint section from a resources page: heading, route line and param tables."""
+
+    page: str
+    name: str
+    method: str
+    path: str
+    """The route with links stripped and `{channel.id}` kept, e.g. `/channels/{channel.id}`."""
+    anchor: str
+    description: str = ""
+    deprecated: bool = False
+    text: str = ""
+    """The section's markdown, for notes such as "supports the `X-Audit-Log-Reason` header"."""
+    tables: list[Table] = field(default_factory=list)
+
+    @property
+    def audit_log_reason(self) -> bool:
+        """Whether the section says the endpoint reads `X-Audit-Log-Reason`."""
+        return "X-Audit-Log-Reason" in self.text
+
+    @property
+    def key(self) -> tuple[str, str]:
+        """`(method, path)` with every placeholder reduced to `{}`, to match the OpenAPI spec."""
+        return self.method, PATH_PARAM.sub("{}", self.path)
+
+    @property
+    def url(self) -> str:
+        """Link to the endpoint's section in the docs."""
+        return f"{DOCS_ROOT}/developers/{self.page}#{self.anchor}"
+
+
+# --- fetching ---------------------------------------------------------------
+
+
+def fetch(url: str) -> str:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310
+    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
+        return response.read().decode("utf-8")
+
+
+def load_page(path: str, *, offline: bool) -> str | None:
+    """Return a page's markdown by docs path (`resources/user`), using the cache."""
+    cached = CACHE_DIR / f"{path.replace('/', '__')}.md"
+    if not offline:
+        print(f"fetching {path}")
+        cached.write_text(fetch(f"{DOCS_ROOT}/developers/{path}.md"), "utf-8")
+    return cached.read_text("utf-8") if cached.exists() else None
 
 
 def ascii_text(text: str) -> str:
@@ -190,6 +261,9 @@ def pascal(text: str) -> str:
     words = re.findall(r"[A-Za-z0-9]+", plain(text))
     name = "".join(word[:1].upper() + word[1:] for word in words)
     return f"_{name}" if name[:1].isdigit() else name
+
+
+FOOTNOTE = re.compile(r"^((?:\\\*)+)\s+(.+)$")
 
 
 def strip_suffix(heading: str) -> str:
@@ -263,9 +337,6 @@ def parse_tables(page: str, markdown: str) -> list[Table]:
     return tables
 
 
-FOOTNOTE = re.compile(r"^((?:\\\*)+)\s+(.+)$")
-
-
 def parse_footnotes(lines: list[str], start: int) -> dict[int, str]:
     r"""Read the `\\* text` lines that follow a table, skipping blank lines between them."""
     notes: dict[int, str] = {}
@@ -281,6 +352,15 @@ def parse_footnotes(lines: list[str], start: int) -> dict[int, str]:
 
 def split_row(line: str) -> list[str]:
     return [cell.strip() for cell in CELL_SPLIT.split(line.strip().strip("|"))]
+
+
+LIST_OF = re.compile(r"^\[?(?:array|list)\]?(?:\([^)]*\))?\s+of\s+(.*)$", re.IGNORECASE)
+PHRASES = [
+    (re.compile(r"^array$"), "list[Any]"),
+    (re.compile(r"^dictionary with keys in"), "dict[str, str]"),  # locale -> localized text
+    (re.compile(r"\bstrings?$"), "str"),  # "[guild feature] strings"
+    (re.compile(r"\bids?$"), "Snowflake"),  # "[role] object ids"
+]
 
 
 def make_table(
@@ -317,6 +397,15 @@ def resolve_link(label: str, url: str, page: str, registry: Registry) -> str | N
     return hit[1] if hit else None
 
 
+VALUE_COLUMNS = {"value", "integer", "id", "code"}
+
+
+NAME_ONLY_COLUMNS = {"enum", "feature", "type", "status"}
+
+
+SHIFT = re.compile(r"\b1\s*<<\s*(\d+)\b")
+
+
 def resolve_type(raw: str, page: str, registry: Registry) -> tuple[str, bool]:
     """Turn a docs type cell into `(annotation, nullable)`."""
     text = re.sub(r"\s*\((?![^)]*://)[^)]*\)", "", raw)  # drop "(notes)", keep link urls
@@ -324,15 +413,6 @@ def resolve_type(raw: str, page: str, registry: Registry) -> tuple[str, bool]:
     nullable = text.startswith("?")
     text = text.removeprefix("?").strip()
     return resolve_inner(text, page, registry), nullable
-
-
-LIST_OF = re.compile(r"^\[?(?:array|list)\]?(?:\([^)]*\))?\s+of\s+(.*)$", re.IGNORECASE)
-PHRASES = [
-    (re.compile(r"^array$"), "list[Any]"),
-    (re.compile(r"^dictionary with keys in"), "dict[str, str]"),  # locale -> localized text
-    (re.compile(r"\bstrings?$"), "str"),  # "[guild feature] strings"
-    (re.compile(r"\bids?$"), "Snowflake"),  # "[role] object ids"
-]
 
 
 def resolve_inner(text: str, page: str, registry: Registry) -> str:
@@ -393,6 +473,9 @@ def build_model(model: Model, registry: Registry) -> None:
         model.fields.append(Field(name, annotation, optional, doc))
 
 
+Item = Model | Enum | Computed
+
+
 def render_model(item: Model) -> str:
     source = f"{DOCS_ROOT}/developers/{item.table.page}#{item.table.anchors[-1]}"
     summary = f"{plain(item.table.heading)}."
@@ -409,57 +492,6 @@ def render_model(item: Model) -> str:
         if f.doc:
             lines.append(docstring(f.doc))
     return "\n".join(lines)
-
-
-VALUE_COLUMNS = {"value", "integer", "id", "code"}
-
-
-NAME_ONLY_COLUMNS = {"enum", "feature", "type", "status"}
-
-
-SHIFT = re.compile(r"\b1\s*<<\s*(\d+)\b")
-
-
-@dataclass
-class Rule:
-    """One computed constant, such as `all_channels(guild_id) = guild_id - 1`."""
-
-    name: str
-    param: str
-    op: str
-    offset: int
-    doc: str
-
-
-@dataclass
-class Computed:
-    """A table of constants derived from a parameter, rendered as static methods."""
-
-    name: str
-    table: Table
-    rules: list[Rule] = field(default_factory=list)
-
-
-@dataclass
-class Member:
-    """One member of a generated enum."""
-
-    name: str
-    value: str
-    doc: str
-
-
-@dataclass
-class Enum:
-    """An enum generated from a value/name table."""
-
-    name: str
-    base: str
-    table: Table
-    members: list[Member] = field(default_factory=list)
-
-
-Item = Model | Enum | Computed
 
 
 def load_pages(*, offline: bool, only: list[str] | None, depth: int) -> dict[str, str]:
@@ -486,19 +518,6 @@ def load_pages(*, offline: bool, only: list[str] | None, depth: int) -> dict[str
     return pages
 
 
-def linked_pages(pages: dict[str, str]) -> set[str]:
-    """Docs paths linked from the type cells of the pages' model tables."""
-    linked: set[str] = set()
-    for path, markdown in pages.items():
-        for table in parse_tables(path, markdown):
-            if is_model_table(table):
-                for row in table.rows:
-                    if len(row) > 1:
-                        urls = " ".join(url for _, url in LINK.findall(row[1]))
-                        linked.update(DOC_URL.findall(urls))
-    return linked
-
-
 Columns = tuple[int, int] | tuple[int, int, int | None]
 """`(value column, name column)`, plus the column that documents each member if it isn't
 `Description`. A name column equal to the value column makes the values their own names."""
@@ -512,6 +531,19 @@ DOC_COLUMNS = ("description", "meaning", "explanation")
 RESOURCE_OVERRIDES: Overrides = {("components/reference", "Component Types"): (0, 1, 2)}
 """Enum tables on the resource pages that the header guess misses; every generator that
 collects the resource pages passes these, so they all see the same classes."""
+
+
+def linked_pages(pages: dict[str, str]) -> set[str]:
+    """Docs paths linked from the type cells of the pages' model tables."""
+    linked: set[str] = set()
+    for path, markdown in pages.items():
+        for table in parse_tables(path, markdown):
+            if is_model_table(table):
+                for row in table.rows:
+                    if len(row) > 1:
+                        urls = " ".join(url for _, url in LINK.findall(row[1]))
+                        linked.update(DOC_URL.findall(urls))
+    return linked
 
 
 def doc_column(table: Table, columns: Columns) -> int | None:
@@ -551,6 +583,11 @@ def enum_value(cell: str) -> tuple[str, str] | None:
     return None
 
 
+# Tables whose values are expressions: accept only `name` or `name +/- digits`, so no
+# text from the docs ever ends up in generated code unchecked.
+EXPRESSION = re.compile(r"^([a-z][a-z_]*)(?:\s*([-+])\s*(\d+))?$")
+
+
 def build_enum(
     table: Table, columns: Columns, registry: Registry, *, name: str = "", lenient: bool = False
 ) -> Enum | None:
@@ -585,11 +622,6 @@ def build_enum(
         doc = plain(row[desc_col]) if desc_col is not None and len(row) > desc_col else ""
         enum.members.append(Member(member, literal, doc))
     return enum
-
-
-# Tables whose values are expressions: accept only `name` or `name +/- digits`, so no
-# text from the docs ever ends up in generated code unchecked.
-EXPRESSION = re.compile(r"^([a-z][a-z_]*)(?:\s*([-+])\s*(\d+))?$")
 
 
 def build_computed(table: Table, columns: Columns, registry: Registry) -> Computed | None:
@@ -690,6 +722,14 @@ def render_enum(item: Enum) -> str:
     return "\n".join(lines)
 
 
+# --- REST endpoints -----------------------------------------------------------
+
+METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
+PATH_PARAM = re.compile(r"\{([a-z_]+)(?:\.([a-z_]+))?\}")
+ROUTE_LINE = re.compile(r"^/[^\s]*$")
+PARAM_HEADING = re.compile(r"\b(json|form|query string|query|url)\b.*\bparams?\b", re.IGNORECASE)
+
+
 def render_computed(item: Computed) -> str:
     source = f"{DOCS_ROOT}/developers/{item.table.page}#{item.table.anchors[-1]}"
     lines = [f"class {item.name}:", docstring(f"{plain(item.table.heading)}.", extra=source)]
@@ -703,46 +743,6 @@ def render_computed(item: Computed) -> str:
             lines.append(docstring(rule.doc, "        "))
         lines.append(f"        return {expression}")
     return "\n".join(lines)
-
-
-# --- REST endpoints -----------------------------------------------------------
-
-METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
-PATH_PARAM = re.compile(r"\{([a-z_]+)(?:\.([a-z_]+))?\}")
-ROUTE_LINE = re.compile(r"^/[^\s]*$")
-PARAM_HEADING = re.compile(r"\b(json|form|query string|query|url)\b.*\bparams?\b", re.IGNORECASE)
-
-
-@dataclass
-class Endpoint:
-    """One endpoint section from a resources page: heading, route line and param tables."""
-
-    page: str
-    name: str
-    method: str
-    path: str
-    """The route with links stripped and `{channel.id}` kept, e.g. `/channels/{channel.id}`."""
-    anchor: str
-    description: str = ""
-    deprecated: bool = False
-    text: str = ""
-    """The section's markdown, for notes such as "supports the `X-Audit-Log-Reason` header"."""
-    tables: list[Table] = field(default_factory=list)
-
-    @property
-    def audit_log_reason(self) -> bool:
-        """Whether the section says the endpoint reads `X-Audit-Log-Reason`."""
-        return "X-Audit-Log-Reason" in self.text
-
-    @property
-    def key(self) -> tuple[str, str]:
-        """`(method, path)` with every placeholder reduced to `{}`, to match the OpenAPI spec."""
-        return self.method, PATH_PARAM.sub("{}", self.path)
-
-    @property
-    def url(self) -> str:
-        """Link to the endpoint's section in the docs."""
-        return f"{DOCS_ROOT}/developers/{self.page}#{self.anchor}"
 
 
 def parse_endpoints(page: str, markdown: str) -> list[Endpoint]:

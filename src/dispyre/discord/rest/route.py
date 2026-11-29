@@ -63,11 +63,6 @@ class Route:
         return base + self.path.format(**values)
 
 
-def compact(values: Mapping[str, Any]) -> dict[str, Any]:
-    """Drop the `None` entries, so unset optional query parameters aren't sent."""
-    return {key: value for key, value in values.items() if value is not None}
-
-
 class Requester(ABC):
     """Anything that can send a `Route`; subclass it with your HTTP client of choice."""
 
@@ -88,3 +83,8 @@ class Requester(ABC):
         ready for `json.dumps`. With `files`, send `multipart/form-data` (the body goes in a
         `payload_json` part). Send `reason` as the `X-Audit-Log-Reason` header.
         """
+
+
+def compact(values: Mapping[str, Any]) -> dict[str, Any]:
+    """Drop the `None` entries, so unset optional query parameters aren't sent."""
+    return {key: value for key, value in values.items() if value is not None}

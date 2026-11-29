@@ -50,6 +50,12 @@ class Root:
     global_: bool | None = None
 
 
+@model(kw_only=True)
+class Sparse:
+    id: int | Missing = MISSING
+    icon: str | Missing | None = MISSING
+
+
 def test_nested_models_lists_and_enums() -> None:
     root = from_dict(
         Root,
@@ -73,12 +79,6 @@ def test_union_picks_the_model_whose_required_keys_are_present() -> None:
     assert from_dict(Root, {"leaf": leaf, "either": {"name": "x"}}).either == Leaf(name="x")
 
 
-def test_keyword_field_and_numeric_string() -> None:
-    root = from_dict(Root, {"leaf": {"name": "a"}, "global": True, "count": "12"})
-    assert root.global_ is True
-    assert root.count == 12  # noqa: PLR2004
-
-
 # Example payload from https://docs.discord.com/developers/resources/user#user-object
 USER = {
     "id": "80351110224678912",
@@ -92,6 +92,12 @@ USER = {
         "asset": "a_fed43ab12698df65902ba06727e20c0e",
     },
 }
+
+
+def test_keyword_field_and_numeric_string() -> None:
+    root = from_dict(Root, {"leaf": {"name": "a"}, "global": True, "count": "12"})
+    assert root.global_ is True
+    assert root.count == 12  # noqa: PLR2004
 
 
 def test_generated_user_decodes_nested_data() -> None:
@@ -129,12 +135,6 @@ def test_computed_permission_constants() -> None:
     assert ApplicationCommandPermissionsConstants.all_channels(guild_id) == Snowflake(
         "41771983423143936"
     )
-
-
-@model(kw_only=True)
-class Sparse:
-    id: int | Missing = MISSING
-    icon: str | Missing | None = MISSING
 
 
 def test_absent_keys_decode_to_missing() -> None:
