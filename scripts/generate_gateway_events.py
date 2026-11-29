@@ -181,6 +181,17 @@ class Intent:
     events: list[tuple[str, int]] = field(default_factory=list)
 
 
+@dataclass
+class Plan:
+    """Every class this run generates, in document order."""
+
+    items: list[Item] = field(default_factory=list)
+    late: list[Item] = field(default_factory=list)
+    aliases: list[tuple[str, str, str]] = field(default_factory=list)  # name, expression, doc
+    models: list[EventModel] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+
+
 # --- reading the docs ---------------------------------------------------------
 
 
@@ -393,17 +404,6 @@ def register_event(registry: Registry, event: EventDef, name: str, table: Table 
     anchors = [event.slug, *(table.anchors if table else [])]
     for anchor in anchors:
         registry.by_anchor.setdefault((EVENTS_PAGE, anchor), (EVENTS_PAGE, name))
-
-
-@dataclass
-class Plan:
-    """Every class this run generates, in document order."""
-
-    items: list[Item] = field(default_factory=list)
-    late: list[Item] = field(default_factory=list)
-    aliases: list[tuple[str, str, str]] = field(default_factory=list)  # name, expression, doc
-    models: list[EventModel] = field(default_factory=list)
-    skipped: list[str] = field(default_factory=list)
 
 
 def plan_events(events: dict[str, EventDef], tables: list[Table], registry: Registry) -> Plan:

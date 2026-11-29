@@ -31,6 +31,8 @@ from enum import Enum, Flag
 from functools import cache
 from typing import TYPE_CHECKING, Any, Literal, TypeVar, get_args, get_origin, get_type_hints
 
+from dispyre.sentinel import MISSING
+
 if TYPE_CHECKING:
     from _typeshed import DataclassInstance
 
@@ -75,7 +77,7 @@ def encode(value: Any) -> Any:  # noqa: ANN401 - mirrors `decode`: any model, li
         result: dict[str, Any] = {}
         for f in dataclasses.fields(value):
             item = getattr(value, f.name)
-            if item is None and f.default is None:
+            if (item is None and f.default is None) or item is MISSING:
                 continue
             result[keys[f.name][0]] = encode(item)
         return result
@@ -104,7 +106,11 @@ def _decode_class(hint: type, value: Any) -> Any:  # noqa: ANN401
 
 def _decode_union(options: tuple[Any, ...], value: Any) -> Any:  # noqa: ANN401
     """Pick the union member that fits `value`, then decode with it."""
-    options = tuple(_unwrap_newtype(option) for option in options if option is not type(None))
+    options = tuple(
+        _unwrap_newtype(option)
+        for option in options
+        if option is not type(None) and not _is_missing(option)
+    )
     if len(options) == 1:
         return decode(options[0], value)
     if isinstance(value, Mapping):
@@ -128,6 +134,11 @@ def _decode_model_union(options: tuple[Any, ...], value: Mapping[str, Any]) -> A
                 return from_dict(option, value)
     chosen = tagged or models
     return from_dict(chosen[0], value) if chosen else value
+
+
+def _is_missing(option: Any) -> bool:  # noqa: ANN401
+    """Whether `option` is the `Missing` literal type."""
+    return get_origin(option) is Literal and get_args(option) == (MISSING,)
 
 
 def _unwrap_newtype(hint: Any) -> Any:  # noqa: ANN401

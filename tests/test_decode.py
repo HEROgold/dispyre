@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import IntEnum, IntFlag
 
-from dispyre.decode import from_dict
+from dispyre.base import model
+from dispyre.decode import encode, from_dict
 from dispyre.discord.resources import (
     ApplicationCommandPermissionsConstants,
     AvatarDecorationData,
@@ -15,6 +16,7 @@ from dispyre.discord.resources import (
     User,
 )
 from dispyre.discord.resources._types import Snowflake, snowflake_time
+from dispyre.sentinel import MISSING, Missing
 
 
 class Color(IntEnum):
@@ -48,6 +50,12 @@ class Root:
     global_: bool | None = None
 
 
+@model(kw_only=True)
+class Sparse:
+    id: int | Missing = MISSING
+    icon: str | Missing | None = MISSING
+
+
 def test_nested_models_lists_and_enums() -> None:
     root = from_dict(
         Root,
@@ -71,12 +79,6 @@ def test_union_picks_the_model_whose_required_keys_are_present() -> None:
     assert from_dict(Root, {"leaf": leaf, "either": {"name": "x"}}).either == Leaf(name="x")
 
 
-def test_keyword_field_and_numeric_string() -> None:
-    root = from_dict(Root, {"leaf": {"name": "a"}, "global": True, "count": "12"})
-    assert root.global_ is True
-    assert root.count == 12  # noqa: PLR2004
-
-
 # Example payload from https://docs.discord.com/developers/resources/user#user-object
 USER = {
     "id": "80351110224678912",
@@ -90,6 +92,12 @@ USER = {
         "asset": "a_fed43ab12698df65902ba06727e20c0e",
     },
 }
+
+
+def test_keyword_field_and_numeric_string() -> None:
+    root = from_dict(Root, {"leaf": {"name": "a"}, "global": True, "count": "12"})
+    assert root.global_ is True
+    assert root.count == 12  # noqa: PLR2004
 
 
 def test_generated_user_decodes_nested_data() -> None:
@@ -127,3 +135,28 @@ def test_computed_permission_constants() -> None:
     assert ApplicationCommandPermissionsConstants.all_channels(guild_id) == Snowflake(
         "41771983423143936"
     )
+
+
+def test_absent_keys_decode_to_missing() -> None:
+    sparse = from_dict(Sparse, {})
+    assert sparse.id is MISSING
+    assert sparse.icon is MISSING
+
+
+def test_explicit_null_decodes_to_none() -> None:
+    sparse = from_dict(Sparse, {"icon": None})
+    assert sparse.icon is None
+    assert sparse.id is MISSING
+
+
+def test_missing_option_does_not_block_numeric_string() -> None:
+    expected = 123
+    assert from_dict(Sparse, {"id": "123"}).id == expected
+
+
+def test_encode_drops_missing() -> None:
+    assert encode(Sparse()) == {}
+
+
+def test_encode_keeps_explicit_none_over_missing_default() -> None:
+    assert encode(Sparse(icon=None)) == {"icon": None}
