@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import re
 import typing
-from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -14,38 +13,7 @@ from dispyre.discord.resources._types import Snowflake
 from dispyre.discord.rest import ROUTES, RestApi, Route
 from dispyre.discord.rest import schemas as S  # noqa: N812
 from dispyre.discord.topics import OAuth2Scope
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
-
-
-class Recorder(RestApi):
-    """A client that records what it was asked to send and answers with canned data."""
-
-    def __init__(self, answer: object = None) -> None:
-        self.answer = answer
-        self.sent: list[dict[str, Any]] = []
-
-    async def request(  # noqa: PLR0913
-        self,
-        route: Route,
-        *,
-        path: Mapping[str, Any],
-        query: Mapping[str, Any],
-        body: object = None,
-        files: Mapping[str, bytes] | None = None,  # noqa: ARG002
-        reason: str | None = None,
-    ) -> object:
-        self.sent.append(
-            {
-                "route": route,
-                "path": dict(path),
-                "query": dict(query),
-                "body": body,
-                "reason": reason,
-            }
-        )
-        return self.answer
+from tests.conftest import Recorder
 
 
 def test_route_table_is_complete() -> None:
