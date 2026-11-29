@@ -26,15 +26,24 @@ from typing import TYPE_CHECKING
 
 from dispyre.discord.rest.client import RestApi
 from dispyre.discord.rest.routes import ROUTES
+from dispyre.gateway import Gateway
 from dispyre.resolve import ResolverChain, use
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from dispyre.discord.events.gateway import GatewayIntents
     from dispyre.discord.rest.route import Requester, Route
     from dispyre.jsontypes import JsonValue, PathParams, QueryParams, Response
     from dispyre.partial import F, Partial
-    from dispyre.protocols import Cache, CacheKey, PartialResolver, RateLimiter
+    from dispyre.protocols import (
+        Cache,
+        CacheKey,
+        EventHandler,
+        GatewayTransport,
+        PartialResolver,
+        RateLimiter,
+    )
 
 __all__ = ["Client"]
 
@@ -79,12 +88,31 @@ class Client:
         """Pass a gateway event to the resolvers, so the ones that cache stay current."""
         self._chain.feed(event, payload)
 
+    def gateway(
+        self,
+        transport: GatewayTransport,
+        *,
+        token: str,
+        intents: GatewayIntents | int,
+        handlers: Sequence[EventHandler] = (),
+    ) -> Gateway:
+        """Return a `Gateway` on `transport` that also feeds every event to the resolvers.
+
+        `handlers` run after the resolvers have seen an event, so they read a current cache.
+        `token` is the bot token. The client doesn't hold it, because your `Requester` does.
+        """
+        feeding = (self._feed_event,) if self.resolvers else ()
+        return Gateway(transport, token, intents, handlers=(*feeding, *handlers))
+
     async def resolve(self, partial: Partial[F], **parents: str) -> F:
         """Return the full model for `partial` from the first resolver that can resolve it.
 
         Raises `TypeError` when no resolver can.
         """
         return await self._chain.resolve(partial, **parents)
+
+    async def _feed_event(self, event: str, payload: object, /) -> None:
+        self.feed(event, payload)
 
 
 class _Pipeline(RestApi):

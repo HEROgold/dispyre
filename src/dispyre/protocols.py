@@ -152,5 +152,10 @@ class GatewayTransport(Protocol):
         ...
 
     async def close(self, code: int = 1000) -> None:
-        """Close the connection with `code`."""
+        """Close the connection with `code`.
+
+        A `receive` that is waiting must then raise `GatewayClosed`, because `Gateway` closes
+        the connection to wake its read loop. Closing a connection that is already closed
+        must do nothing.
+        """
         ...
