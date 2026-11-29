@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -20,8 +20,12 @@ from tests.test_resolve import guild_json
 if TYPE_CHECKING:
     from collections.abc import Awaitable
 
-HELLO = {"op": GatewayOpcodes.HELLO, "d": {"heartbeat_interval": 50}}
-READY = {
+    from dispyre.jsontypes import JsonObject, JsonValue
+    from dispyre.protocols import EventHandler
+    from dispyre.resolve import ResolverKey
+
+HELLO: JsonObject = {"op": GatewayOpcodes.HELLO, "d": {"heartbeat_interval": 50}}
+READY: JsonObject = {
     "op": GatewayOpcodes.DISPATCH,
     "s": 1,
     "t": "READY",
@@ -40,7 +44,7 @@ READY = {
         "application": {},
     },
 }
-DELETE = {
+DELETE: JsonObject = {
     "op": GatewayOpcodes.DISPATCH,
     "s": 2,
     "t": "MESSAGE_DELETE",
@@ -56,7 +60,7 @@ class FakeTransport:
         self.ack = ack
         self.changed = asyncio.Event()
         self.urls: list[str] = []
-        self.sent: list[dict[str, Any]] = []
+        self.sent: list[JsonObject] = []
         self.closes: list[int] = []
         self.queue: asyncio.Queue[str | GatewayClosed] = asyncio.Queue()
 
@@ -88,11 +92,18 @@ class FakeTransport:
             self.changed.clear()
             await self.changed.wait()
 
-    def ops(self) -> list[int]:
+    def ops(self) -> list[JsonValue]:
         return [sent["op"] for sent in self.sent]
 
 
-def frame(data: dict[str, Any]) -> str:
+def data_of(sent: JsonObject) -> JsonObject:
+    """Return the `d` of a frame the gateway sent, which is an object for IDENTIFY."""
+    data = sent["d"]
+    assert isinstance(data, dict)
+    return data
+
+
+def frame(data: JsonObject) -> str:
     return json.dumps(data)
 
 
@@ -120,7 +131,7 @@ def run(gateway: Gateway) -> None:
     asyncio.run(asyncio.wait_for(gateway.run(), timeout=5))
 
 
-def stop_after(gateway: Gateway, count: int, seen: list[tuple[str, object]]) -> Any:  # noqa: ANN401
+def stop_after(gateway: Gateway, count: int, seen: list[tuple[str, object]]) -> EventHandler:
     """A handler that records events and closes the gateway after `count` of them."""
 
     async def handler(event: str, payload: object, /) -> None:
@@ -149,8 +160,8 @@ def test_it_identifies_and_decodes_events() -> None:
     gateway = make(transport, count=2, seen=seen)
     run(gateway)
     identify = next(sent for sent in transport.sent if sent["op"] == GatewayOpcodes.IDENTIFY)
-    assert identify["d"]["token"] == "token"  # noqa: S105
-    assert identify["d"]["intents"] == 3  # noqa: PLR2004
+    assert data_of(identify)["token"] == "token"  # noqa: S105
+    assert data_of(identify)["intents"] == 3  # noqa: PLR2004
     assert [name for name, _ in seen] == ["READY", "MESSAGE_DELETE"]
     assert isinstance(seen[0][1], Ready)
     assert seen[1][1] == MessageDelete(id=Snowflake("7"), channel_id=Snowflake("8"))
@@ -253,7 +264,12 @@ def test_a_fatal_close_code_is_raised(code: int) -> None:
 
 
 def test_an_event_dispyre_has_no_model_for_stays_raw() -> None:
-    unknown = {"op": GatewayOpcodes.DISPATCH, "s": 5, "t": "BRAND_NEW_EVENT", "d": {"x": 1}}
+    unknown: JsonObject = {
+        "op": GatewayOpcodes.DISPATCH,
+        "s": 5,
+        "t": "BRAND_NEW_EVENT",
+        "d": {"x": 1},
+    }
     transport = FakeTransport([frame(HELLO), frame(unknown)])
     seen: list[tuple[str, object]] = []
     run(make(transport, count=1, seen=seen))
@@ -269,9 +285,9 @@ def test_send_encodes_a_payload() -> None:
 
 def test_the_client_feeds_resolvers_before_the_handlers() -> None:
     requester = Recorder(answer=guild_json("5", "Full"))
-    cache: dict[tuple[Any, ...], Any] = {}
+    cache: dict[ResolverKey, object] = {}
     client = Client(requester, resolvers=[Resolver(cache=cache)])
-    created = {
+    created: JsonObject = {
         "op": GatewayOpcodes.DISPATCH,
         "s": 1,
         "t": "GUILD_UPDATE",
