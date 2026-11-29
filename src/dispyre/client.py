@@ -22,19 +22,19 @@ from __future__ import annotations
 import functools
 from contextlib import AsyncExitStack
 from dataclasses import KW_ONLY, dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from dispyre.discord.rest.client import RestApi
 from dispyre.discord.rest.routes import ROUTES
 from dispyre.resolve import ResolverChain, use
-from dispyre.sentinel import MISSING
 
 if TYPE_CHECKING:
-    from collections.abc import Hashable, Mapping, Sequence
+    from collections.abc import Mapping, Sequence
 
     from dispyre.discord.rest.route import Requester, Route
+    from dispyre.jsontypes import JsonValue, PathParams, QueryParams, Response
     from dispyre.partial import F, Partial
-    from dispyre.protocols import Cache, PartialResolver, RateLimiter
+    from dispyre.protocols import Cache, CacheKey, PartialResolver, RateLimiter
 
 __all__ = ["Client"]
 
@@ -88,7 +88,7 @@ class Client:
 
 
 class _Pipeline(RestApi):
-    """The `RestApi` behind `Client.rest`. It runs a request through the client's steps."""
+    """The `RestApi` behind `Client.rest`. It runs each request through the client's steps."""
 
     def __init__(self, client: Client) -> None:
         self.client = client
@@ -97,51 +97,73 @@ class _Pipeline(RestApi):
         self,
         route: Route,
         *,
-        path: Mapping[str, Any],
-        query: Mapping[str, Any],
-        body: Any = None,  # noqa: ANN401
+        path: PathParams,
+        query: QueryParams,
+        body: JsonValue = None,
         files: Mapping[str, bytes] | None = None,
         reason: str | None = None,
-    ) -> Any:  # noqa: ANN401
-        client = self.client
-        key = cache_key(route, path, query) if route.method == "GET" and client.caches else None
-        if key is not None:
-            hit = self._lookup(key)
-            if hit is not MISSING:
-                return hit
+    ) -> Response:
+        key = self._key(route, path, query)
+        if key is not None and (hit := self._lookup(key)) is not None:
+            return hit
+        data = await self._send(route, path, query, body=body, files=files, reason=reason)
+        self._remember(route, path, key, data)
+        return data
 
+    def _key(self, route: Route, path: PathParams, query: QueryParams) -> CacheKey | None:
+        """Return the cache key of a `GET`, or `None` for a request that skips the caches."""
+        if route.method == "GET" and self.client.caches:
+            return cache_key(route, path, query)
+        return None
+
+    async def _send(  # noqa: PLR0913
+        self,
+        route: Route,
+        path: PathParams,
+        query: QueryParams,
+        *,
+        body: JsonValue,
+        files: Mapping[str, bytes] | None,
+        reason: str | None,
+    ) -> Response:
+        """Send the request with the requester, inside every rate limiter."""
         async with AsyncExitStack() as stack:
-            for limiter in client.rate_limiters:
+            for limiter in self.client.rate_limiters:
                 await stack.enter_async_context(limiter.limit(route, path))
-            data = await client.requester.request(
+            return await self.client.requester.request(
                 route, path=path, query=query, body=body, files=files, reason=reason
             )
 
-        if key is not None and data is not None:
-            for cache in client.caches:
-                cache[key] = data
-        elif route.method != "GET" and client.caches:
-            self._invalidate(route, path)
-        return data
-
-    def _lookup(self, key: Hashable) -> Any:  # noqa: ANN401
+    def _lookup(self, key: CacheKey) -> Response | None:
+        """Return the first cached answer, and copy it into the caches before that one."""
         caches = self.client.caches
         for index, cache in enumerate(caches):
-            hit = cache.get(key, MISSING)
-            if hit is not MISSING:
+            hit = cache.get(key)
+            if hit is not None:
                 for earlier in caches[:index]:
                     earlier[key] = hit
                 return hit
-        return MISSING
+        return None
 
-    def _invalidate(self, route: Route, path: Mapping[str, Any]) -> None:
+    def _remember(
+        self, route: Route, path: PathParams, key: CacheKey | None, data: Response
+    ) -> None:
+        """Store the answer of a `GET`, or drop what a write made stale."""
+        if key is not None and data is not None:
+            for cache in self.client.caches:
+                cache[key] = data
+        elif route.method != "GET" and self.client.caches:
+            self._invalidate(route, path)
+
+    def _invalidate(self, route: Route, path: PathParams) -> None:
+        """Remove the cached `GET` of the path a write changed, for every cache."""
         for getter in _getters().get(route.path, ()):
             key = cache_key(getter, path, {})
             for cache in self.client.caches:
                 cache.pop(key, None)
 
 
-def cache_key(route: Route, path: Mapping[str, Any], query: Mapping[str, Any]) -> Hashable:
+def cache_key(route: Route, path: PathParams, query: QueryParams) -> CacheKey:
     """Return the key a cache stores the answer of `route` under.
 
     Values are turned into strings, so `5` and `"5"` share a key and a list in a query

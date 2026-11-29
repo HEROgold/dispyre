@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
@@ -16,9 +16,13 @@ from tests.conftest import Recorder
 from tests.test_resolve import guild_json
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Mapping
+    from collections.abc import AsyncGenerator
 
     from dispyre import Route
+    from dispyre.jsontypes import PathParams, Response
+    from dispyre.partial import F, Partial
+    from dispyre.protocols import CacheKey
+    from dispyre.resolve import ResolverKey
 
 GET = ROUTES["get_channel"]
 PATCH = ROUTES["update_channel"]
@@ -33,7 +37,7 @@ class Limiter:
         self.log = log
 
     @asynccontextmanager
-    async def limit(self, route: Route, path: Mapping[str, Any]) -> AsyncGenerator[None]:  # noqa: ARG002
+    async def limit(self, route: Route, path: PathParams) -> AsyncGenerator[None]:  # noqa: ARG002
         self.log.append(f"enter {self.name}")
         try:
             yield
@@ -57,14 +61,14 @@ class Resolves:
         self.api = api
         return self
 
-    async def resolve(self, partial: object, **parents: str) -> Any:  # noqa: ANN401, ARG002
-        return self.answer
+    async def resolve(self, partial: Partial[F], **parents: str) -> F:  # noqa: ARG002
+        return cast("F", self.answer)
 
     def feed(self, event: str, payload: object) -> None:
         self.fed.append((event, payload))
 
 
-def get(client: Client) -> Any:  # noqa: ANN401
+def get(client: Client) -> Response:
     return asyncio.run(client.rest.request(GET, path=FIVE, query={}))
 
 
@@ -78,7 +82,7 @@ def test_without_options_every_request_goes_out() -> None:
 
 def test_a_cache_answers_repeated_gets() -> None:
     requester = Recorder(answer={"id": "5"})
-    cache: dict[Any, Any] = {}
+    cache: dict[CacheKey, Response] = {}
     client = Client(requester, caches=[cache])
     get(client)
     assert get(client) == {"id": "5"}
@@ -97,8 +101,8 @@ def test_the_query_is_part_of_the_key() -> None:
 
 def test_the_first_cache_with_an_entry_wins_and_fills_the_ones_before_it() -> None:
     requester = Recorder(answer={"id": "fresh"})
-    near: dict[Any, Any] = {}
-    far: dict[Any, Any] = {}
+    near: dict[CacheKey, Response] = {}
+    far: dict[CacheKey, Response] = {}
     client = Client(requester, caches=[near, far])
     get(client)
     near.clear()
@@ -144,7 +148,7 @@ def test_a_cache_hit_skips_the_limiters() -> None:
 
 def test_limiters_are_left_when_the_request_fails() -> None:
     class Failing(Recorder):
-        async def request(self, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401, ARG002
+        async def request(self, *args: object, **kwargs: object) -> Response:  # noqa: ARG002
             msg = "boom"
             raise OSError(msg)
 
@@ -156,7 +160,7 @@ def test_limiters_are_left_when_the_request_fails() -> None:
 
 
 def test_a_failed_get_is_not_cached() -> None:
-    cache: dict[Any, Any] = {}
+    cache: dict[CacheKey, Response] = {}
     client = Client(Recorder(answer=None), caches=[cache])
     get(client)
     assert not cache
@@ -203,7 +207,7 @@ def test_resolvers_make_fetch_work_without_calling_use() -> None:
 
 def test_the_resolver_cache_is_shared_through_bind() -> None:
     requester = Recorder(answer=guild_json("5", "Full"))
-    cache: dict[tuple[Any, ...], Any] = {}
+    cache: dict[ResolverKey, object] = {}
     client = Client(requester, resolvers=[Resolver(cache=cache)])
     asyncio.run(client.resolve(PartialGuild(id=Snowflake("5"))))
     asyncio.run(client.resolve(PartialGuild(id=Snowflake("5"))))

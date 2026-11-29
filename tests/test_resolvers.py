@@ -2,7 +2,6 @@
 
 import dataclasses
 import inspect
-from typing import Any
 
 import pytest
 
@@ -31,7 +30,7 @@ from dispyre.sentinel import MISSING
 class _Holder(Partial[object]):
     """A bare partial with a nested object, to read a dotted id path."""
 
-    user: Any = None
+    user: object = None
 
 
 def test_require_id_reads_a_dotted_path() -> None:

@@ -54,7 +54,7 @@ class Cache(Protocol):
         """Return the entry for `key`, or `None` when there is none."""
         ...
 
-    def pop(self, key: CacheKey, default: None = None, /) -> Response | None:
+    def pop(self, key: CacheKey, default: None, /) -> Response | None:
         """Remove `key` and return its entry, or `None` when there is none."""
         ...
 
