@@ -19,9 +19,7 @@ from dispyre import Client
 from dispyre.discord.rest.schemas import MessageCreateRequest
 
 client = Client(requester)
-message = await client.rest.create_message(
-    channel_id, body=MessageCreateRequest(content="Hello")
-)
+message = await client.rest.create_message(channel_id, body=MessageCreateRequest(content="Hello"))
 print(message.id)
 ```
 

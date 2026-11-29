@@ -30,9 +30,9 @@ Everything else is off until you pass it, as a list, so you can pass several:
 # not run
 client = Client(
     requester,
-    caches=[cache],                      # answer repeated GETs without sending them
+    caches=[cache],  # answer repeated GETs without sending them
     rate_limiters=[spacing, concurrency],  # hold requests back
-    resolvers=[Resolver(cache={})],      # await partial.fetch() gives the full model
+    resolvers=[Resolver(cache={})],  # await partial.fetch() gives the full model
 )
 gateway = client.gateway(transport, token=token, intents=intents, handlers=[on_event])
 ```
