@@ -10,6 +10,8 @@ from enum import IntEnum, IntFlag, StrEnum
 
 from dispyre.base import model
 from dispyre.discord.resources._types import Snowflake
+from dispyre.partial import Partial
+from dispyre.sentinel import MISSING, Missing
 
 
 @model(kw_only=True)
@@ -130,119 +132,119 @@ class Application:
 
 
 @model(kw_only=True)
-class PartialApplication:
+class PartialApplication(Partial[Application]):
     """Partial Application: the same fields, any of which may be missing.
 
     https://docs.discord.com/developers/resources/application#application-object-application-structure
     """
 
-    id: Snowflake | None = None
+    id: Snowflake | Missing | None = MISSING
     """ID of the app"""
 
-    name: str | None = None
+    name: str | Missing | None = MISSING
     """Name of the app"""
 
-    icon: str | None = None
+    icon: str | Missing | None = MISSING
     """Icon hash of the app"""
 
-    description: str | None = None
+    description: str | Missing | None = MISSING
     """Description of the app"""
 
-    rpc_origins: list[str] | None = None
+    rpc_origins: list[str] | Missing | None = MISSING
     """List of RPC origin URLs, if RPC is enabled"""
 
-    bot_public: bool | None = None
+    bot_public: bool | Missing | None = MISSING
     """When false, only the app owner can add the app to guilds"""
 
-    bot_require_code_grant: bool | None = None
+    bot_require_code_grant: bool | Missing | None = MISSING
     """When true, the app's bot will only join upon completion of the full OAuth2 code grant flow"""
 
-    bot: PartialUser | None = None
+    bot: PartialUser | Missing | None = MISSING
     """Partial user object for the bot user associated with the app"""
 
-    terms_of_service_url: str | None = None
+    terms_of_service_url: str | Missing | None = MISSING
     """URL of the app's Terms of Service"""
 
-    privacy_policy_url: str | None = None
+    privacy_policy_url: str | Missing | None = MISSING
     """URL of the app's Privacy Policy"""
 
-    owner: PartialUser | None = None
+    owner: PartialUser | Missing | None = MISSING
     """Partial user object for the owner of the app"""
 
-    verify_key: str | None = None
+    verify_key: str | Missing | None = MISSING
     """Hex encoded key for verification in interactions and the GameSDK's GetTicket"""
 
-    team: Team | None = None
+    team: Team | Missing | None = MISSING
     """If the app belongs to a team, this will be a list of the members of that team"""
 
-    guild_id: Snowflake | None = None
+    guild_id: Snowflake | Missing | None = MISSING
     """Guild associated with the app. For example, a developer support server."""
 
-    guild: PartialGuild | None = None
+    guild: PartialGuild | Missing | None = MISSING
     """Partial object of the associated guild"""
 
-    primary_sku_id: Snowflake | None = None
+    primary_sku_id: Snowflake | Missing | None = MISSING
     """If this app is a game sold on Discord, this field will be the id of the "Game SKU" that is
     created, if exists
     """
 
-    slug: str | None = None
+    slug: str | Missing | None = MISSING
     """If this app is a game sold on Discord, this field will be the URL slug that links to the
     store page
     """
 
-    cover_image: str | None = None
+    cover_image: str | Missing | None = MISSING
     """App's default rich presence invite cover image hash"""
 
-    flags: int | None = None
+    flags: int | Missing | None = MISSING
     """App's legacy public flags"""
 
-    flags_new: str | None = None
+    flags_new: str | Missing | None = MISSING
     """App's public flags"""
 
-    approximate_guild_count: int | None = None
+    approximate_guild_count: int | Missing | None = MISSING
     """Approximate count of guilds the app has been added to"""
 
-    approximate_user_install_count: int | None = None
+    approximate_user_install_count: int | Missing | None = MISSING
     """Approximate count of users that have installed the app (authorized with application.commands
     as a scope)
     """
 
-    approximate_user_authorization_count: int | None = None
+    approximate_user_authorization_count: int | Missing | None = MISSING
     """Approximate count of users that have OAuth2 authorizations for the app"""
 
-    redirect_uris: list[str] | None = None
+    redirect_uris: list[str] | Missing | None = MISSING
     """Array of redirect URIs for the app"""
 
-    interactions_endpoint_url: str | None = None
+    interactions_endpoint_url: str | Missing | None = MISSING
     """Interactions endpoint URL for the app"""
 
-    role_connections_verification_url: str | None = None
+    role_connections_verification_url: str | Missing | None = MISSING
     """Role connection verification URL for the app"""
 
-    event_webhooks_url: str | None = None
+    event_webhooks_url: str | Missing | None = MISSING
     """Event webhooks URL for the app to receive webhook events"""
 
-    event_webhooks_status: ApplicationEventWebhookStatus | None = None
+    event_webhooks_status: ApplicationEventWebhookStatus | Missing | None = MISSING
     """If webhook events are enabled for the app. 1 (default) means disabled, 2 means enabled, and 3
     means disabled by Discord
     """
 
-    event_webhooks_types: list[str] | None = None
+    event_webhooks_types: list[str] | Missing | None = MISSING
     """List of Webhook event types the app subscribes to"""
 
-    tags: list[str] | None = None
+    tags: list[str] | Missing | None = MISSING
     """List of tags describing the content and functionality of the app. Max of 5 tags."""
 
-    install_params: InstallParams | None = None
+    install_params: InstallParams | Missing | None = MISSING
     """Settings for the app's default in-app authorization link, if enabled"""
 
-    integration_types_config: ApplicationIntegrationTypes | None = None
+    integration_types_config: ApplicationIntegrationTypes | Missing | None = MISSING
     """Default scopes and permissions for each supported installation context. Value for each key is
     an integration type configuration object
     """
 
-    custom_install_url: str | None = None
+    custom_install_url: str | Missing | None = MISSING
     """Default custom authorization URL for the app, if enabled"""
 
 

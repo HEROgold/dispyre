@@ -7,10 +7,15 @@ https://docs.discord.com/developers/resources/channel. Do not edit by hand.
 from __future__ import annotations
 
 from enum import IntEnum, IntFlag
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from dispyre.base import model
 from dispyre.discord.resources._types import ISO8601Timestamp, Snowflake
+from dispyre.partial import Partial
+from dispyre.sentinel import MISSING, Missing
+
+if TYPE_CHECKING:
+    from dispyre.resolve import Resolver
 
 
 @model(kw_only=True)
@@ -169,158 +174,162 @@ class Channel:
 
 
 @model(kw_only=True)
-class PartialChannel:
+class PartialChannel(Partial[Channel]):
     """Partial Channel: the same fields, any of which may be missing.
 
     https://docs.discord.com/developers/resources/channel#channel-object-channel-structure
     """
 
-    id: Snowflake | None = None
+    id: Snowflake | Missing | None = MISSING
     """the id of this channel"""
 
-    type: int | None = None
+    type: int | Missing | None = MISSING
     """the type of channel"""
 
-    guild_id: Snowflake | None = None
+    guild_id: Snowflake | Missing | None = MISSING
     """the id of the guild (may be missing for some channel objects received over gateway guild
     dispatches)
     """
 
-    position: int | None = None
+    position: int | Missing | None = MISSING
     """sorting position of the channel (channels with the same position are sorted by id)"""
 
-    permission_overwrites: list[Overwrite] | None = None
+    permission_overwrites: list[Overwrite] | Missing | None = MISSING
     """explicit permission overwrites for members and roles"""
 
-    name: str | None = None
+    name: str | Missing | None = MISSING
     """the name of the channel (1-100 characters)"""
 
-    topic: str | None = None
+    topic: str | Missing | None = MISSING
     """the channel topic (0-4096 characters for GUILD_FORUM and GUILD_MEDIA channels, 0-1024
     characters for all others)
     """
 
-    nsfw: bool | None = None
+    nsfw: bool | Missing | None = MISSING
     """whether the channel is age-restricted"""
 
-    last_message_id: Snowflake | None = None
+    last_message_id: Snowflake | Missing | None = MISSING
     """the id of the last message sent in this channel (or thread for GUILD_FORUM or GUILD_MEDIA
     channels) (may not point to an existing or valid message or thread)
     """
 
-    bitrate: int | None = None
+    bitrate: int | Missing | None = MISSING
     """the bitrate (in bits per second) of the voice channel"""
 
-    user_limit: int | None = None
+    user_limit: int | Missing | None = MISSING
     """the user limit of the voice channel"""
 
-    rate_limit_per_user: int | None = None
+    rate_limit_per_user: int | Missing | None = MISSING
     """amount of seconds a user has to wait before sending another message (0-21600); bots, as well
     as users with the permission BYPASS_SLOWMODE, are unaffected
     """
 
-    recipients: list[User] | None = None
+    recipients: list[User] | Missing | None = MISSING
     """the recipients of the DM"""
 
-    icon: str | None = None
+    icon: str | Missing | None = MISSING
     """icon hash of the group DM"""
 
-    owner_id: Snowflake | None = None
+    owner_id: Snowflake | Missing | None = MISSING
     """id of the creator of the group DM or thread"""
 
-    application_id: Snowflake | None = None
+    application_id: Snowflake | Missing | None = MISSING
     """application id associated with the channel. for group DMs, this is the application that
     created the group
     """
 
-    managed: bool | None = None
+    managed: bool | Missing | None = MISSING
     """for group DM channels: whether the channel is managed by an application via the gdm.join
     OAuth2 scope
     """
 
-    parent_id: Snowflake | None = None
+    parent_id: Snowflake | Missing | None = MISSING
     """for guild channels: id of the parent category for a channel (each parent category can contain
     up to 50 channels), for threads: id of the text channel this thread was created
     """
 
-    last_pin_timestamp: ISO8601Timestamp | None = None
+    last_pin_timestamp: ISO8601Timestamp | Missing | None = MISSING
     """when the last pinned message was pinned. This may be null in events such as GUILD_CREATE when
     a message is not pinned.
     """
 
-    rtc_region: str | None = None
+    rtc_region: str | Missing | None = MISSING
     """voice region id for the voice channel, automatic when set to null"""
 
-    video_quality_mode: int | None = None
+    video_quality_mode: int | Missing | None = MISSING
     """the camera video quality mode of the voice channel, 1 when not present"""
 
-    message_count: int | None = None
+    message_count: int | Missing | None = MISSING
     """number of messages (not including the initial message or deleted messages) in a thread."""
 
-    member_count: int | None = None
+    member_count: int | Missing | None = MISSING
     """an approximate count of users in a thread, stops counting at 50"""
 
-    thread_metadata: ThreadMetadata | None = None
+    thread_metadata: ThreadMetadata | Missing | None = MISSING
     """thread-specific fields not needed by other channels"""
 
-    member: ThreadMember | None = None
+    member: ThreadMember | Missing | None = MISSING
     """thread member object for the current user, if they have joined the thread, only included on
     certain API endpoints
     """
 
-    default_auto_archive_duration: int | None = None
+    default_auto_archive_duration: int | Missing | None = MISSING
     """default duration, copied onto newly created threads, in minutes, threads will stop showing in
     the channel list after the specified period of inactivity, can be set to: 60, 1440, 4320,
     10080
     """
 
-    permissions: str | None = None
+    permissions: str | Missing | None = MISSING
     """computed permissions for the invoking user in the channel, including overwrites, only
     included when part of the resolved data received on an interaction. This does not include
     implicit permissions, which may need to be checked separately
     """
 
-    app_permissions: str | None = None
+    app_permissions: str | Missing | None = MISSING
     """computed permissions for the bot user in the channel, including overwrites, only included
     when part of the resolved data received on an interaction. This does not include implicit
     permissions, which may need to be checked separately
     """
 
-    flags: int | None = None
+    flags: int | Missing | None = MISSING
     """channel flags combined as a bitfield"""
 
-    total_message_sent: int | None = None
+    total_message_sent: int | Missing | None = MISSING
     """number of messages ever sent in a thread, it's similar to message_count on message creation,
     but will not decrement the number when a message is deleted
     """
 
-    available_tags: list[ForumTag] | None = None
+    available_tags: list[ForumTag] | Missing | None = MISSING
     """the set of tags that can be used in a GUILD_FORUM or a GUILD_MEDIA channel"""
 
-    applied_tags: list[Snowflake] | None = None
+    applied_tags: list[Snowflake] | Missing | None = MISSING
     """the IDs of the set of tags that have been applied to a thread in a GUILD_FORUM or a
     GUILD_MEDIA channel
     """
 
-    default_reaction_emoji: DefaultReaction | None = None
+    default_reaction_emoji: DefaultReaction | Missing | None = MISSING
     """the emoji to show in the add reaction button on a thread in a GUILD_FORUM or a GUILD_MEDIA
     channel
     """
 
-    default_thread_rate_limit_per_user: int | None = None
+    default_thread_rate_limit_per_user: int | Missing | None = MISSING
     """the initial rate_limit_per_user to set on newly created threads in a channel. this field is
     copied to the thread at creation time and does not live update.
     """
 
-    default_sort_order: int | None = None
+    default_sort_order: int | Missing | None = MISSING
     """the default sort order type used to order posts in GUILD_FORUM and GUILD_MEDIA channels.
     Defaults to null, which indicates a preferred sort order hasn't been set by a channel admin
     """
 
-    default_forum_layout: int | None = None
+    default_forum_layout: int | Missing | None = MISSING
     """the default forum layout view used to display posts in GUILD_FORUM channels. Defaults to 0,
     which indicates a layout view has not been set by a channel admin
     """
+
+    async def fetch(self, *, resolver: Resolver | None = None) -> Channel:
+        """Fetch the full Channel from Discord. Resolves through `resolver` or the active one."""
+        return await self._fetch(resolver)
 
 
 class ChannelTypes(IntEnum):
@@ -480,22 +489,22 @@ class Overwrite:
 
 
 @model(kw_only=True)
-class PartialOverwrite:
+class PartialOverwrite(Partial[Overwrite]):
     """Partial Overwrite: the same fields, any of which may be missing.
 
     https://docs.discord.com/developers/resources/channel#overwrite-object-overwrite-structure
     """
 
-    id: Snowflake | None = None
+    id: Snowflake | Missing | None = MISSING
     """role or user id"""
 
-    type: int | None = None
+    type: int | Missing | None = MISSING
     """either 0 (role) or 1 (member)"""
 
-    allow: str | None = None
+    allow: str | Missing | None = MISSING
     """permission bit set"""
 
-    deny: str | None = None
+    deny: str | Missing | None = MISSING
     """permission bit set"""
 
 

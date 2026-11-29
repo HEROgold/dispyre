@@ -58,6 +58,8 @@ from docgen import (
     load_pages,
     load_spec,
     module_name,
+    partial_imports,
+    partial_names,
     pascal,
     plain,
     render_computed,
@@ -556,6 +558,7 @@ def render_page(page: str, items: list[Item], owner: dict[str, str], tails: list
             used.add("Snowflake")
         else:
             bodies.append(render_model(item))
+            used.update(partial_names(item))
             for f in item.fields:
                 used.update(re.findall(r"[A-Za-z_]\w*", f.annotation))
     tail_text = "\n".join(tails)
@@ -574,6 +577,7 @@ def render_page(page: str, items: list[Item], owner: dict[str, str], tails: list
         lines.append("from typing import Any\n")
     if any(isinstance(item, Model) for item in items):
         lines.append("\nfrom dispyre.base import model\n")
+    lines.append(partial_imports(items))
     if aliases := sorted(used & {"ISO8601Timestamp", "Snowflake"}):
         lines.append(f"from {RESOURCES_PACKAGE}._types import {', '.join(aliases)}\n")
     imports: dict[str, list[str]] = {}

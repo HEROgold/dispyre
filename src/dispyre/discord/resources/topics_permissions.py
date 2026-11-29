@@ -7,10 +7,15 @@ https://docs.discord.com/developers/topics/permissions. Do not edit by hand.
 from __future__ import annotations
 
 from enum import IntFlag
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from dispyre.base import model
 from dispyre.discord.resources._types import Snowflake
+from dispyre.partial import Partial
+from dispyre.sentinel import MISSING, Missing
+
+if TYPE_CHECKING:
+    from dispyre.resolve import Resolver
 
 
 class BitwisePermissionFlags(IntFlag):
@@ -245,50 +250,54 @@ class Role:
 
 
 @model(kw_only=True)
-class PartialRole:
+class PartialRole(Partial[Role]):
     """Partial Role: the same fields, any of which may be missing.
 
     https://docs.discord.com/developers/topics/permissions#role-object-role-structure
     """
 
-    id: Snowflake | None = None
+    id: Snowflake | Missing | None = MISSING
     """role id"""
 
-    name: str | None = None
+    name: str | Missing | None = MISSING
     """role name"""
 
-    color: int | None = None
+    color: int | Missing | None = MISSING
     """**Deprecated** integer representation of hexadecimal color code"""
 
-    colors: RoleColors | None = None
+    colors: RoleColors | Missing | None = MISSING
     """the role's colors"""
 
-    hoist: bool | None = None
+    hoist: bool | Missing | None = MISSING
     """if this role is pinned in the user listing"""
 
-    icon: str | None = None
+    icon: str | Missing | None = MISSING
     """role icon hash"""
 
-    unicode_emoji: str | None = None
+    unicode_emoji: str | Missing | None = MISSING
     """role unicode emoji"""
 
-    position: int | None = None
+    position: int | Missing | None = MISSING
     """position of this role (roles with the same position are sorted by id)"""
 
-    permissions: str | None = None
+    permissions: str | Missing | None = MISSING
     """permission bit set"""
 
-    managed: bool | None = None
+    managed: bool | Missing | None = MISSING
     """whether this role is managed by an integration"""
 
-    mentionable: bool | None = None
+    mentionable: bool | Missing | None = MISSING
     """whether this role is mentionable"""
 
-    tags: RoleTags | None = None
+    tags: RoleTags | Missing | None = MISSING
     """the tags this role has"""
 
-    flags: int | None = None
+    flags: int | Missing | None = MISSING
     """role flags combined as a bitfield"""
+
+    async def fetch(self, *, guild_id: Snowflake, resolver: Resolver | None = None) -> Role:
+        """Fetch the full Role from Discord. Resolves through `resolver` or the active one."""
+        return await self._fetch(resolver, guild_id=guild_id)
 
 
 @model(kw_only=True)

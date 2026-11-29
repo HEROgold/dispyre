@@ -790,7 +790,8 @@ def render_init() -> str:
 # --- main ------------------------------------------------------------------------------------
 
 
-def generate(*, offline: bool) -> None:
+def build(*, offline: bool) -> tuple[list[Operation], list[Operation], Schemas, Registry]:
+    """Return `(operations, docs-only operations, schemas, registry)`, in route-table order."""
     spec = load_spec(offline=offline)
     endpoints = load_endpoints(offline=offline)
     schemas = Schemas(spec["components"]["schemas"])
@@ -803,7 +804,11 @@ def generate(*, offline: bool) -> None:
     docs_only = [operation_from_docs(e, schemas, registry, taken) for e in leftovers]
     operations.extend(docs_only)
     operations.sort(key=lambda op: (op.path, op.method))
+    return operations, docs_only, schemas, registry
 
+
+def generate(*, offline: bool) -> None:
+    operations, docs_only, schemas, registry = build(offline=offline)
     schema_text = schemas.render()
     schema_names = set(schemas.enums) | set(schemas.models) | set(schemas.aliases)
     write_output(schema_text, operations, schema_names)
