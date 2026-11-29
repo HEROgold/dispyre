@@ -20,21 +20,6 @@ F = TypeVar("F")
 _EVENT_PREFIXES = ("GUILD_", "CHANNEL_", "THREAD_")
 
 
-def merge(entry: Any, partial: Any) -> Any:  # noqa: ANN401
-    """Return a copy of `entry` with every field the partial sets.
-
-    A field left `MISSING` keeps the cached value. A field set to `None` sets `None`.
-    A nested model or list on the partial replaces the cached one wholesale, with no
-    deeper merge. `entry` itself is not changed, so a model a caller already holds stays as it was.
-    """
-    changes = {
-        field.name: value
-        for field in dataclasses.fields(partial)
-        if (value := getattr(partial, field.name)) is not MISSING
-    }
-    return dataclasses.replace(entry, **changes)
-
-
 @dataclass
 class Resolver:
     """Resolves partials through the REST API.
@@ -137,6 +122,21 @@ class Resolver:
             resolution.route, path={resolution.own: own_id, **parent_ids}, query={}
         )
         return from_dict(resolution.full, data)
+
+
+def merge(entry: Any, partial: Any) -> Any:  # noqa: ANN401
+    """Return a copy of `entry` with every field the partial sets.
+
+    A field left `MISSING` keeps the cached value. A field set to `None` sets `None`.
+    A nested model or list on the partial replaces the cached one wholesale, with no
+    deeper merge. `entry` itself is not changed, so a model a caller already holds stays as it was.
+    """
+    changes = {
+        field.name: value
+        for field in dataclasses.fields(partial)
+        if (value := getattr(partial, field.name)) is not MISSING
+    }
+    return dataclasses.replace(entry, **changes)
 
 
 _active: ContextVar[Resolver | None] = ContextVar("dispyre_resolver", default=None)
