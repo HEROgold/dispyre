@@ -184,7 +184,7 @@ def test_a_later_resolver_takes_what_an_earlier_one_cannot() -> None:
 def test_no_resolver_for_a_partial_is_a_type_error() -> None:
     client = Client(Recorder(), resolvers=[Resolves(PartialGuild, object())])
     with pytest.raises(TypeError, match="No resolver"):
-        asyncio.run(client.resolve(object()))  # ty: ignore[invalid-argument-type]
+        asyncio.run(client.resolve(object()))  # ty: ignore[invalid-argument-type]  # pyrefly: ignore[bad-argument-type]
 
 
 def test_events_reach_every_resolver() -> None:
