@@ -143,6 +143,38 @@ class Resolver:
         return decode(resolution.full, data)
 
 
+@dataclass(frozen=True)
+class ResolverChain:
+    """Several resolvers behind one. The first that `can_resolve` a partial resolves it.
+
+    `Client(resolvers=[...])` builds one. It is a `PartialResolver` itself, so it also works
+    with `use` and `fetch(resolver=...)`.
+    """
+
+    resolvers: tuple[PartialResolver, ...] = ()
+
+    def can_resolve(self, partial: Partial[Any]) -> bool:
+        """Return whether any resolver in the chain handles `partial`."""
+        return any(resolver.can_resolve(partial) for resolver in self.resolvers)
+
+    def bind(self, api: RestApi) -> ResolverChain:
+        """Return a chain whose resolvers all request through `api`."""
+        return ResolverChain(tuple(resolver.bind(api) for resolver in self.resolvers))
+
+    async def resolve(self, partial: Partial[F], **parents: str) -> F:
+        """Resolve `partial` with the first resolver that can. Raises `TypeError` if none can."""
+        for resolver in self.resolvers:
+            if resolver.can_resolve(partial):
+                return await resolver.resolve(partial, **parents)
+        msg = f"No resolver can resolve {type(partial).__name__}"
+        raise TypeError(msg)
+
+    def feed(self, event: str, payload: object) -> None:
+        """Pass the event to every resolver in the chain."""
+        for resolver in self.resolvers:
+            resolver.feed(event, payload)
+
+
 def merge(entry: Any, partial: Any) -> Any:  # noqa: ANN401
     """Return a copy of `entry` with every field the partial sets.
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, Any, assert_type
+from typing import Any, assert_type
 
 import pytest
 
@@ -31,9 +31,6 @@ from dispyre.discord.rest import routes
 from dispyre.resolve import Resolver, merge
 from dispyre.sentinel import MISSING
 from tests.conftest import Recorder
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
 
 
 def guild_json(guild_id: str = "1", name: str = "Old") -> dict[str, Any]:
@@ -331,15 +328,6 @@ def test_missing_id_message_names_the_field() -> None:
     assert PartialGuild(id=MISSING) is not None
     with pytest.raises(ValueError, match="id"):
         asyncio.run(Resolver(Recorder()).resolve(PartialGuild()))
-
-
-@pytest.fixture(autouse=True)
-def _reset_active_resolver() -> Iterator[None]:
-    from dispyre.resolve import _active  # noqa: PLC0415
-
-    token = _active.set(None)
-    yield
-    _active.reset(token)
 
 
 def _missing_id() -> tuple[Any, dict[str, str], type[Exception]]:
