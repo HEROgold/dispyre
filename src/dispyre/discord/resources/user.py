@@ -7,10 +7,15 @@ https://docs.discord.com/developers/resources/user. Do not edit by hand.
 from __future__ import annotations
 
 from enum import IntEnum, IntFlag, StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from dispyre.base import model
 from dispyre.discord.resources._types import Snowflake
+from dispyre.partial import Partial
+from dispyre.sentinel import MISSING, Missing
+
+if TYPE_CHECKING:
+    from dispyre.resolve import Resolver
 
 
 @model(kw_only=True)
@@ -79,68 +84,72 @@ class User:
 
 
 @model(kw_only=True)
-class PartialUser:
+class PartialUser(Partial[User]):
     """Partial User: the same fields, any of which may be missing.
 
     https://docs.discord.com/developers/resources/user#user-object-user-structure
     """
 
-    id: Snowflake | None = None
+    id: Snowflake | Missing | None = MISSING
     """the user's id"""
 
-    username: str | None = None
+    username: str | Missing | None = MISSING
     """the user's username, not unique across the platform"""
 
-    discriminator: str | None = None
+    discriminator: str | Missing | None = MISSING
     """the user's Discord-tag"""
 
-    global_name: str | None = None
+    global_name: str | Missing | None = MISSING
     """the user's display name, if it is set"""
 
-    avatar: str | None = None
+    avatar: str | Missing | None = MISSING
     """the user's avatar hash"""
 
-    bot: bool | None = None
+    bot: bool | Missing | None = MISSING
     """whether the user belongs to an OAuth2 application"""
 
-    system: bool | None = None
+    system: bool | Missing | None = MISSING
     """whether the user is an Official Discord System user (part of the urgent message system)"""
 
-    mfa_enabled: bool | None = None
+    mfa_enabled: bool | Missing | None = MISSING
     """whether the user has two factor enabled on their account"""
 
-    banner: str | None = None
+    banner: str | Missing | None = MISSING
     """the user's banner hash"""
 
-    accent_color: int | None = None
+    accent_color: int | Missing | None = MISSING
     """the user's banner color encoded as an integer representation of hexadecimal color code"""
 
-    locale: str | None = None
+    locale: str | Missing | None = MISSING
     """the user's chosen language option"""
 
-    verified: bool | None = None
+    verified: bool | Missing | None = MISSING
     """whether the email on this account has been verified"""
 
-    email: str | None = None
+    email: str | Missing | None = MISSING
     """the user's email"""
 
-    flags: int | None = None
+    flags: int | Missing | None = MISSING
     """the flags on a user's account"""
 
-    premium_type: int | None = None
+    premium_type: int | Missing | None = MISSING
     """the type of Nitro subscription on a user's account"""
 
-    public_flags: int | None = None
+    public_flags: int | Missing | None = MISSING
     """the public flags on a user's account"""
 
-    avatar_decoration_data: AvatarDecorationData | None = None
+    avatar_decoration_data: AvatarDecorationData | Missing | None = MISSING
     """data for the user's avatar decoration"""
 
-    collectibles: Collectible | None = None
+    collectibles: Collectible | Missing | None = MISSING
     """data for the user's collectibles"""
 
-    primary_guild: UserPrimaryGuild | None = None
+    primary_guild: UserPrimaryGuild | Missing | None = MISSING
     """the user's primary guild"""
+
+    async def fetch(self, *, resolver: Resolver | None = None) -> User:
+        """Fetch the full User from Discord. Resolves through `resolver` or the active one."""
+        return await self._fetch(resolver)
 
 
 class UserFlags(IntFlag):

@@ -120,7 +120,7 @@ def test_partial_guild_accepts_a_subset_of_fields() -> None:
     )
     assert isinstance(invite.guild, PartialGuild)
     assert invite.guild.name == "CS:GO Fraggers Only"
-    assert invite.guild.owner_id is None
+    assert invite.guild.owner_id is MISSING
 
 
 def test_snowflake_time() -> None:

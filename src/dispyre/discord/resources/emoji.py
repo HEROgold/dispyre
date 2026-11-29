@@ -6,8 +6,15 @@ https://docs.discord.com/developers/resources/emoji. Do not edit by hand.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, overload
+
 from dispyre.base import model
 from dispyre.discord.resources._types import Snowflake
+from dispyre.partial import Partial
+from dispyre.sentinel import MISSING, Missing
+
+if TYPE_CHECKING:
+    from dispyre.resolve import Resolver
 
 
 @model(kw_only=True)
@@ -43,35 +50,58 @@ class Emoji:
 
 
 @model(kw_only=True)
-class PartialEmoji:
+class PartialEmoji(Partial[Emoji]):
     """Partial Emoji: the same fields, any of which may be missing.
 
     https://docs.discord.com/developers/resources/emoji#emoji-object-emoji-structure
     """
 
-    id: Snowflake | None = None
+    id: Snowflake | Missing | None = MISSING
     """emoji id"""
 
-    name: str | None = None
+    name: str | Missing | None = MISSING
     """emoji name"""
 
-    roles: list[Snowflake] | None = None
+    roles: list[Snowflake] | Missing | None = MISSING
     """roles allowed to use this emoji"""
 
-    user: User | None = None
+    user: User | Missing | None = MISSING
     """user that created this emoji"""
 
-    require_colons: bool | None = None
+    require_colons: bool | Missing | None = MISSING
     """whether this emoji must be wrapped in colons"""
 
-    managed: bool | None = None
+    managed: bool | Missing | None = MISSING
     """whether this emoji is managed"""
 
-    animated: bool | None = None
+    animated: bool | Missing | None = MISSING
     """whether this emoji is animated"""
 
-    available: bool | None = None
+    available: bool | Missing | None = MISSING
     """whether this emoji can be used, may be false due to loss of Server Boosts"""
+
+    @overload
+    async def fetch(
+        self, *, application_id: Snowflake, resolver: Resolver | None = None
+    ) -> Emoji: ...
+
+    @overload
+    async def fetch(self, *, guild_id: Snowflake, resolver: Resolver | None = None) -> Emoji: ...
+
+    async def fetch(
+        self,
+        *,
+        application_id: Snowflake | None = None,
+        guild_id: Snowflake | None = None,
+        resolver: Resolver | None = None,
+    ) -> Emoji:
+        """Fetch the full Emoji from Discord. Resolves through `resolver` or the active one."""
+        parents = {
+            key: value
+            for key, value in (("application_id", application_id), ("guild_id", guild_id))
+            if value is not None
+        }
+        return await self._fetch(resolver, **parents)
 
 
 # Imported last so circular references between modules resolve at runtime.

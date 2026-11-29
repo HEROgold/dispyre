@@ -7,10 +7,15 @@ https://docs.discord.com/developers/resources/guild. Do not edit by hand.
 from __future__ import annotations
 
 from enum import IntEnum, IntFlag, StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from dispyre.base import model
 from dispyre.discord.resources._types import ISO8601Timestamp, Snowflake
+from dispyre.partial import Partial
+from dispyre.sentinel import MISSING, Missing
+
+if TYPE_CHECKING:
+    from dispyre.resolve import Resolver
 
 
 @model(kw_only=True)
@@ -170,159 +175,163 @@ class Guild:
 
 
 @model(kw_only=True)
-class PartialGuild:
+class PartialGuild(Partial[Guild]):
     """Partial Guild: the same fields, any of which may be missing.
 
     https://docs.discord.com/developers/resources/guild#guild-object-guild-structure
     """
 
-    id: Snowflake | None = None
+    id: Snowflake | Missing | None = MISSING
     """guild id"""
 
-    name: str | None = None
+    name: str | Missing | None = MISSING
     """guild name (2-100 characters, excluding trailing and leading whitespace)"""
 
-    icon: str | None = None
+    icon: str | Missing | None = MISSING
     """icon hash"""
 
-    icon_hash: str | None = None
+    icon_hash: str | Missing | None = MISSING
     """icon hash, returned when in the template object"""
 
-    splash: str | None = None
+    splash: str | Missing | None = MISSING
     """splash hash"""
 
-    discovery_splash: str | None = None
+    discovery_splash: str | Missing | None = MISSING
     """discovery splash hash; only present for guilds with the "DISCOVERABLE" feature"""
 
-    owner: bool | None = None
+    owner: bool | Missing | None = MISSING
     """true if the user is the owner of the guild"""
 
-    owner_id: Snowflake | None = None
+    owner_id: Snowflake | Missing | None = MISSING
     """id of owner"""
 
-    permissions: str | None = None
+    permissions: str | Missing | None = MISSING
     """total permissions for the user in the guild (excludes overwrites and implicit permissions)"""
 
-    region: str | None = None
+    region: str | Missing | None = MISSING
     """voice region id for the guild (deprecated)"""
 
-    afk_channel_id: Snowflake | None = None
+    afk_channel_id: Snowflake | Missing | None = MISSING
     """id of afk channel"""
 
-    afk_timeout: int | None = None
+    afk_timeout: int | Missing | None = MISSING
     """afk timeout in seconds"""
 
-    widget_enabled: bool | None = None
+    widget_enabled: bool | Missing | None = MISSING
     """true if the server widget is enabled"""
 
-    widget_channel_id: Snowflake | None = None
+    widget_channel_id: Snowflake | Missing | None = MISSING
     """the channel id that the widget will generate an invite to, or null if set to no invite"""
 
-    verification_level: int | None = None
+    verification_level: int | Missing | None = MISSING
     """verification level required for the guild"""
 
-    default_message_notifications: int | None = None
+    default_message_notifications: int | Missing | None = MISSING
     """default message notifications level"""
 
-    explicit_content_filter: int | None = None
+    explicit_content_filter: int | Missing | None = MISSING
     """explicit content filter level"""
 
-    roles: list[Role] | None = None
+    roles: list[Role] | Missing | None = MISSING
     """roles in the guild"""
 
-    emojis: list[Emoji] | None = None
+    emojis: list[Emoji] | Missing | None = MISSING
     """custom guild emojis"""
 
-    features: list[str] | None = None
+    features: list[str] | Missing | None = MISSING
     """enabled guild features"""
 
-    mfa_level: int | None = None
+    mfa_level: int | Missing | None = MISSING
     """required MFA level for the guild"""
 
-    application_id: Snowflake | None = None
+    application_id: Snowflake | Missing | None = MISSING
     """application id of the guild creator if it is bot-created"""
 
-    system_channel_id: Snowflake | None = None
+    system_channel_id: Snowflake | Missing | None = MISSING
     """the id of the channel where guild notices such as welcome messages and boost events are
     posted
     """
 
-    system_channel_flags: int | None = None
+    system_channel_flags: int | Missing | None = MISSING
     """system channel flags"""
 
-    rules_channel_id: Snowflake | None = None
+    rules_channel_id: Snowflake | Missing | None = MISSING
     """the id of the channel where Community guilds can display rules and/or guidelines"""
 
-    max_presences: int | None = None
+    max_presences: int | Missing | None = MISSING
     """the maximum number of presences for the guild (null is always returned, apart from the
     largest of guilds)
     """
 
-    max_members: int | None = None
+    max_members: int | Missing | None = MISSING
     """the maximum number of members for the guild"""
 
-    vanity_url_code: str | None = None
+    vanity_url_code: str | Missing | None = MISSING
     """the vanity url code for the guild"""
 
-    description: str | None = None
+    description: str | Missing | None = MISSING
     """the description of a guild"""
 
-    banner: str | None = None
+    banner: str | Missing | None = MISSING
     """banner hash"""
 
-    premium_tier: int | None = None
+    premium_tier: int | Missing | None = MISSING
     """premium tier (Server Boost level)"""
 
-    premium_subscription_count: int | None = None
+    premium_subscription_count: int | Missing | None = MISSING
     """the number of boosts this guild currently has"""
 
-    preferred_locale: str | None = None
+    preferred_locale: str | Missing | None = MISSING
     """the preferred locale of a Community guild; used in server discovery and notices from Discord,
     and sent in interactions; defaults to "en-US\"
     """
 
-    public_updates_channel_id: Snowflake | None = None
+    public_updates_channel_id: Snowflake | Missing | None = MISSING
     """the id of the channel where admins and moderators of Community guilds receive notices from
     Discord
     """
 
-    max_video_channel_users: int | None = None
+    max_video_channel_users: int | Missing | None = MISSING
     """the maximum amount of users in a video channel"""
 
-    max_stage_video_channel_users: int | None = None
+    max_stage_video_channel_users: int | Missing | None = MISSING
     """the maximum amount of users in a stage video channel"""
 
-    approximate_member_count: int | None = None
+    approximate_member_count: int | Missing | None = MISSING
     """approximate number of members in this guild, returned from the GET /guilds/ and
     /users/@me/guilds endpoints when with_counts is true
     """
 
-    approximate_presence_count: int | None = None
+    approximate_presence_count: int | Missing | None = MISSING
     """approximate number of non-offline members in this guild, returned from the GET /guilds/ and
     /users/@me/guilds  endpoints when with_counts is true
     """
 
-    welcome_screen: WelcomeScreen | None = None
+    welcome_screen: WelcomeScreen | Missing | None = MISSING
     """the welcome screen of a Community guild, shown to new members, returned in an Invite's guild
     object
     """
 
-    nsfw_level: int | None = None
+    nsfw_level: int | Missing | None = MISSING
     """guild age-restriction level"""
 
-    stickers: list[Sticker] | None = None
+    stickers: list[Sticker] | Missing | None = MISSING
     """custom guild stickers"""
 
-    premium_progress_bar_enabled: bool | None = None
+    premium_progress_bar_enabled: bool | Missing | None = MISSING
     """whether the guild has the boost progress bar enabled"""
 
-    safety_alerts_channel_id: Snowflake | None = None
+    safety_alerts_channel_id: Snowflake | Missing | None = MISSING
     """the id of the channel where admins and moderators of Community guilds receive safety alerts
     from Discord
     """
 
-    incidents_data: IncidentsData | None = None
+    incidents_data: IncidentsData | Missing | None = MISSING
     """the incidents data for this guild"""
+
+    async def fetch(self, *, resolver: Resolver | None = None) -> Guild:
+        """Fetch the full Guild from Discord. Resolves through `resolver` or the active one."""
+        return await self._fetch(resolver)
 
 
 class DefaultMessageNotificationLevel(IntEnum):
@@ -695,60 +704,64 @@ class GuildMember:
 
 
 @model(kw_only=True)
-class PartialGuildMember:
+class PartialGuildMember(Partial[GuildMember]):
     """Partial GuildMember: the same fields, any of which may be missing.
 
     https://docs.discord.com/developers/resources/guild#guild-member-object-guild-member-structure
     """
 
-    user: User | None = None
+    user: User | Missing | None = MISSING
     """the user this guild member represents"""
 
-    nick: str | None = None
+    nick: str | Missing | None = MISSING
     """this user's guild nickname"""
 
-    avatar: str | None = None
+    avatar: str | Missing | None = MISSING
     """the member's guild avatar hash"""
 
-    banner: str | None = None
+    banner: str | Missing | None = MISSING
     """the member's guild banner hash"""
 
-    roles: list[Snowflake] | None = None
+    roles: list[Snowflake] | Missing | None = MISSING
     """array of role object ids"""
 
-    joined_at: ISO8601Timestamp | None = None
+    joined_at: ISO8601Timestamp | Missing | None = MISSING
     """when the user joined the guild"""
 
-    premium_since: ISO8601Timestamp | None = None
+    premium_since: ISO8601Timestamp | Missing | None = MISSING
     """when the user started boosting the guild"""
 
-    deaf: bool | None = None
+    deaf: bool | Missing | None = MISSING
     """whether the user is deafened in voice channels"""
 
-    mute: bool | None = None
+    mute: bool | Missing | None = MISSING
     """whether the user is muted in voice channels"""
 
-    flags: int | None = None
+    flags: int | Missing | None = MISSING
     """guild member flags represented as a bit set, defaults to 0"""
 
-    pending: bool | None = None
+    pending: bool | Missing | None = MISSING
     """whether the user has not yet passed the guild's Membership Screening requirements"""
 
-    permissions: str | None = None
+    permissions: str | Missing | None = MISSING
     """total permissions of the member in the channel, including overwrites, returned when in the
     interaction object
     """
 
-    communication_disabled_until: ISO8601Timestamp | None = None
+    communication_disabled_until: ISO8601Timestamp | Missing | None = MISSING
     """when the user's timeout will expire and the user will be able to communicate in the guild
     again, null or a time in the past if the user is not timed out
     """
 
-    avatar_decoration_data: AvatarDecorationData | None = None
+    avatar_decoration_data: AvatarDecorationData | Missing | None = MISSING
     """data for the member's guild avatar decoration"""
 
-    collectibles: Collectible | None = None
+    collectibles: Collectible | Missing | None = MISSING
     """data for the member's collectibles"""
+
+    async def fetch(self, *, guild_id: Snowflake, resolver: Resolver | None = None) -> GuildMember:
+        """Fetch the full GuildMember from Discord. Resolves through `resolver` or the active one."""
+        return await self._fetch(resolver, guild_id=guild_id)
 
 
 class GuildMemberFlags(IntFlag):
@@ -845,58 +858,58 @@ class Integration:
 
 
 @model(kw_only=True)
-class PartialIntegration:
+class PartialIntegration(Partial[Integration]):
     """Partial Integration: the same fields, any of which may be missing.
 
     https://docs.discord.com/developers/resources/guild#integration-object-integration-structure
     """
 
-    id: Snowflake | None = None
+    id: Snowflake | Missing | None = MISSING
     """integration id"""
 
-    name: str | None = None
+    name: str | Missing | None = MISSING
     """integration name"""
 
-    type: str | None = None
+    type: str | Missing | None = MISSING
     """integration type (twitch, youtube, discord, or guild_subscription)"""
 
-    enabled: bool | None = None
+    enabled: bool | Missing | None = MISSING
     """is this integration enabled"""
 
-    syncing: bool | None = None
+    syncing: bool | Missing | None = MISSING
     """is this integration syncing"""
 
-    role_id: Snowflake | None = None
+    role_id: Snowflake | Missing | None = MISSING
     """id that this integration uses for "subscribers\""""
 
-    enable_emoticons: bool | None = None
+    enable_emoticons: bool | Missing | None = MISSING
     """whether emoticons should be synced for this integration (twitch only currently)"""
 
-    expire_behavior: IntegrationExpireBehaviors | None = None
+    expire_behavior: IntegrationExpireBehaviors | Missing | None = MISSING
     """the behavior of expiring subscribers"""
 
-    expire_grace_period: int | None = None
+    expire_grace_period: int | Missing | None = MISSING
     """the grace period (in days) before expiring subscribers"""
 
-    user: User | None = None
+    user: User | Missing | None = MISSING
     """user for this integration"""
 
-    account: IntegrationAccount | None = None
+    account: IntegrationAccount | Missing | None = MISSING
     """integration account information"""
 
-    synced_at: ISO8601Timestamp | None = None
+    synced_at: ISO8601Timestamp | Missing | None = MISSING
     """when this integration was last synced"""
 
-    subscriber_count: int | None = None
+    subscriber_count: int | Missing | None = MISSING
     """how many subscribers this integration has"""
 
-    revoked: bool | None = None
+    revoked: bool | Missing | None = MISSING
     """has this integration been revoked"""
 
-    application: IntegrationApplication | None = None
+    application: IntegrationApplication | Missing | None = MISSING
     """The bot/OAuth2 application for discord integrations"""
 
-    scopes: list[dict[str, Any]] | None = None
+    scopes: list[dict[str, Any]] | Missing | None = MISSING
     """the scopes the application has been authorized for"""
 
 

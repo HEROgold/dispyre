@@ -199,6 +199,21 @@ class Endpoint:
     text: str = ""
     """The section's markdown, for notes such as "supports the `X-Audit-Log-Reason` header"."""
     tables: list[Table] = field(default_factory=list)
+    model_links: list[tuple[str, str]] = field(default_factory=list)
+    """`(page, anchor)` of every link in the first paragraph, in order. The first one that
+    names a registered model is the model the endpoint returns."""
+
+    @property
+    def model_link(self) -> tuple[str, str] | None:
+        """`(page, anchor)` of the first link in the first paragraph, if there is one."""
+        return self.model_links[0] if self.model_links else None
+
+    def model(self, registry: Registry) -> str | None:
+        """Name of the model the endpoint returns: the first link that resolves to one."""
+        for target in self.model_links:
+            if (hit := registry.by_anchor.get(target)) and hit[1] in registry.models:
+                return hit[1]
+        return None
 
     @property
     def audit_log_reason(self) -> bool:
@@ -397,15 +412,6 @@ def resolve_link(label: str, url: str, page: str, registry: Registry) -> str | N
     return hit[1] if hit else None
 
 
-VALUE_COLUMNS = {"value", "integer", "id", "code"}
-
-
-NAME_ONLY_COLUMNS = {"enum", "feature", "type", "status"}
-
-
-SHIFT = re.compile(r"\b1\s*<<\s*(\d+)\b")
-
-
 def resolve_type(raw: str, page: str, registry: Registry) -> tuple[str, bool]:
     """Turn a docs type cell into `(annotation, nullable)`."""
     text = re.sub(r"\s*\((?![^)]*://)[^)]*\)", "", raw)  # drop "(notes)", keep link urls
@@ -413,6 +419,15 @@ def resolve_type(raw: str, page: str, registry: Registry) -> tuple[str, bool]:
     nullable = text.startswith("?")
     text = text.removeprefix("?").strip()
     return resolve_inner(text, page, registry), nullable
+
+
+VALUE_COLUMNS = {"value", "integer", "id", "code"}
+
+
+NAME_ONLY_COLUMNS = {"enum", "feature", "type", "status"}
+
+
+SHIFT = re.compile(r"\b1\s*<<\s*(\d+)\b")
 
 
 def resolve_inner(text: str, page: str, registry: Registry) -> str:
@@ -473,24 +488,70 @@ def build_model(model: Model, registry: Registry) -> None:
         model.fields.append(Field(name, annotation, optional, doc))
 
 
+def render_fetch(full: str, variants: list[tuple[str, ...]]) -> str:
+    """Render the typed `fetch` of a partial, given the keyword parents of each route that resolves it.
+
+    One variant gives a plain method. Several give one `@overload` per variant and an
+    implementation that passes on only the parents the caller gave.
+    """
+    doc = docstring(
+        f"Fetch the full {full} from Discord. Resolves through `resolver` or the active one.",
+        "        ",
+    )
+    tail = "resolver: Resolver | None = None"
+    lines: list[str] = []
+    if len(variants) == 1:
+        params = "".join(f"{p}: Snowflake, " for p in variants[0])
+        call = "".join(f", {p}={p}" for p in variants[0])
+        return "\n".join(
+            [
+                f"    async def fetch(self, *, {params}{tail}) -> {full}:",
+                doc,
+                f"        return await self._fetch(resolver{call})",
+            ]
+        )
+    for variant in variants:
+        params = "".join(f"{p}: Snowflake, " for p in variant)
+        lines += [
+            "    @overload",
+            f"    async def fetch(self, *, {params}{tail}) -> {full}: ...",
+            "",
+        ]
+    every = sorted({p for variant in variants for p in variant})
+    params = "".join(f"{p}: Snowflake | None = None, " for p in every)
+    given = ", ".join(f'("{p}", {p})' for p in every)
+    lines += [
+        f"    async def fetch(self, *, {params}{tail}) -> {full}:",
+        doc,
+        f"        parents = {{key: value for key, value in ({given}) if value is not None}}",
+        "        return await self._fetch(resolver, **parents)",
+    ]
+    return "\n".join(lines)
+
+
 Item = Model | Enum | Computed
 
 
-def render_model(item: Model) -> str:
+def render_model(item: Model, fetch: list[tuple[str, ...]] | None = None) -> str:
     source = f"{DOCS_ROOT}/developers/{item.table.page}#{item.table.anchors[-1]}"
     summary = f"{plain(item.table.heading)}."
     if item.partial_of:
         summary = f"Partial {item.partial_of}: the same fields, any of which may be missing."
+    base = f"(Partial[{item.partial_of}])" if item.partial_of else ""
     lines = [
         "@model(kw_only=True)",
-        f"class {item.name}:",
+        f"class {item.name}{base}:",
         docstring(summary, extra=source),
     ]
     for f in item.fields:
         default = " = None" if f.optional else ""
+        if item.partial_of:
+            default = " = MISSING"
         lines.append(f"\n    {f.name}: {f.annotation}{default}")
         if f.doc:
             lines.append(docstring(f.doc))
+    if fetch:
+        lines.append("\n" + render_fetch(item.partial_of, fetch))
     return "\n".join(lines)
 
 
@@ -704,9 +765,22 @@ def add_partials(per_page: dict[str, list[Item]], registry: Registry) -> None:
                     annotation = f.annotation
                     if not annotation.endswith(" | None"):
                         annotation = f"{annotation} | None"
+                    annotation = f"{annotation} | Missing"
                     partial.fields.append(Field(f.name, annotation, optional=True, doc=f.doc))
                 result.append(partial)
         per_page[page] = result
+
+
+def partial_names(item: Item) -> set[str]:
+    """Names a partial's class line uses besides its field annotations: its full model."""
+    return {item.partial_of} if isinstance(item, Model) and item.partial_of else set()
+
+
+def partial_imports(items: list[Item]) -> str:
+    """Import lines the generated partials need, or an empty string when there are none."""
+    if not any(isinstance(item, Model) and item.partial_of for item in items):
+        return ""
+    return "from dispyre.partial import Partial\nfrom dispyre.sentinel import MISSING, Missing\n"
 
 
 def render_enum(item: Enum) -> str:
@@ -745,6 +819,13 @@ def render_computed(item: Computed) -> str:
     return "\n".join(lines)
 
 
+def link_target(url: str, page: str) -> tuple[str, str]:
+    """`(docs page, anchor)` a markdown link points at; a bare `#anchor` stays on `page`."""
+    target, _, anchor = url.partition("#")
+    match = DOC_URL.search(target)
+    return (match.group(1) if match else (target or page), anchor)
+
+
 def parse_endpoints(page: str, markdown: str) -> list[Endpoint]:
     """Find every `## Name` section whose first lines are an HTTP method and a route."""
     lines = markdown.splitlines()
@@ -776,6 +857,9 @@ def parse_endpoints(page: str, markdown: str) -> list[Endpoint]:
             paragraphs.append(text)
         first = [p.strip() for p in re.split(r"\n\s*\n", "\n".join(paragraphs)) if p.strip()]
         endpoint.description = plain(first[0]) if first else ""
+        endpoint.model_links = (
+            [link_target(url, page) for _, url in LINK.findall(first[0])] if first else []
+        )
         endpoint.tables = [
             t for t in tables if t.heading and slug(t.container or t.heading) == endpoint.anchor
         ]
