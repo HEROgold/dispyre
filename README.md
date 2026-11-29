@@ -12,28 +12,34 @@ uv sync
 
 ## Usage
 
-```python
-import dispyre
-```
-
-## Resolving partials
-
-A payload often carries only a partial, such as the `PartialGuild` inside an
-invite. Three calls turn it into the full model:
+Dispyre has the models, every REST endpoint as an async method, and the gateway protocol. It
+has no HTTP client, cache, rate limiter or websocket of its own. Each is a `Protocol`, so you
+plug in the library you already use.
 
 ```python
-dispyre.use(dispyre.Resolver(api))  # once, before creating the tasks that call fetch
-guild = await partial.fetch()  # a full Guild
-dispyre.feed(event_name, payload)  # in the gateway loop, when the cache is on
+from dispyre import Client
+from dispyre.discord.rest.schemas import MessageCreateRequest
+
+client = Client(requester)  # a Requester wraps your HTTP client
+message = await client.rest.create_message(channel_id, body=MessageCreateRequest(content="Hi"))
 ```
 
-The cache is off by default. `Resolver(api, cache={})` turns it on. The cache
-is unbounded, so a caller who needs a limit passes their own `MutableMapping`,
-for example an LRU. A cached entry is updated with the fields the partial
-sets. Merging replaces nested models and lists wholesale instead of merging
-them. Some partials need the parent id as a keyword, such as
-`role.fetch(guild_id=...)`.
+Everything else is off until you pass it, as a list, so you can pass several:
 
+```python
+# not run
+client = Client(
+    requester,
+    caches=[cache],                      # answer repeated GETs without sending them
+    rate_limiters=[spacing, concurrency],  # hold requests back
+    resolvers=[Resolver(cache={})],      # await partial.fetch() gives the full model
+)
+gateway = client.gateway(transport, token=token, intents=intents, handlers=[on_event])
+```
+
+Each part has a page with examples. See [Bring your own HTTP client](docs/requester.md),
+[Caching](docs/caching.md), [Rate limiting](docs/rate-limiting.md),
+[Resolving partials](docs/resolving.md) and [Gateway](docs/gateway.md).
 ## Development
 
 ```bash

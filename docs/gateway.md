@@ -1,0 +1,105 @@
+# Gateway
+
+The gateway delivers events live. Dispyre runs the protocol, which is the handshake,
+heartbeats, resuming a dropped session and decoding each event into its model. You provide
+the websocket and the handlers.
+
+## The transport
+
+A `GatewayTransport` is a websocket connection with four methods. If the connection closes,
+`send` and `receive` raise `GatewayClosed` with the close code, because dispyre uses the code
+to decide between reconnecting and stopping.
+
+```python
+# not run
+import websockets
+
+from dispyre import GatewayClosed
+
+
+class WebsocketsTransport:
+    """A GatewayTransport on the `websockets` library."""
+
+    def __init__(self):
+        self.socket = None
+
+    async def connect(self, url):
+        self.socket = await websockets.connect(url)
+
+    async def send(self, data):
+        try:
+            await self.socket.send(data)
+        except websockets.ConnectionClosed as closed:
+            raise GatewayClosed(closed.rcvd.code if closed.rcvd else None) from closed
+
+    async def receive(self):
+        try:
+            return await self.socket.recv()
+        except websockets.ConnectionClosed as closed:
+            raise GatewayClosed(closed.rcvd.code if closed.rcvd else None) from closed
+
+    async def close(self, code=1000):
+        if self.socket is not None:
+            await self.socket.close(code)
+
+
+transport = WebsocketsTransport()
+```
+
+`close` must make a waiting `receive` raise `GatewayClosed`, and closing a closed connection
+must do nothing. Any websocket library that can do those works.
+
+## Handlers
+
+A handler is an async function of the event name and its payload. The payload is the decoded
+model, or the raw data for an event Discord added after this release of dispyre.
+
+```python
+from dispyre import Client, GatewayIntents
+
+client = Client(requester)
+
+
+async def log(event, payload):
+    print(event, payload)
+
+
+gateway = client.gateway(
+    transport,
+    token=token,
+    intents=GatewayIntents.GUILDS | GatewayIntents.GUILD_MESSAGES,
+    handlers=[log],
+)
+```
+
+```python
+# not run
+await gateway.run()
+```
+
+`run` connects, identifies, and passes each event to the handlers in the order listed. It
+reconnects when the connection drops and resumes the session when Discord allows it. It stops
+when you call `await gateway.close()`.
+
+It raises `GatewayClosed` for a close code that reconnecting can't fix, such as an invalid
+token (4004) or intents that are invalid or not approved for your application (4013, 4014).
+An exception from a handler also ends `run`, so catch the errors you expect inside the handler.
+
+## Intents
+
+`intents` tells Discord which events to send. `GatewayIntents` is an `IntFlag`, and each
+member's docstring lists the events it enables. Message content, members and presences are
+privileged, so enable them in the developer portal first.
+
+## Without a Client
+
+`Gateway` doesn't need a `Client`. Build one directly when you have no REST side.
+
+```python
+from dispyre import Gateway
+
+gateway = Gateway(transport, token, GatewayIntents.GUILDS, handlers=[log])
+```
+
+`gateway.send(opcode, data)` sends your own payload, such as an `UPDATE_PRESENCE`. It
+encodes a model for you.
