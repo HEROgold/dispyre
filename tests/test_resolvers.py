@@ -114,9 +114,11 @@ def test_typed_fetch_has_keyword_only_parent() -> None:
 
 
 @pytest.mark.parametrize("partial", [PartialGuild, PartialChannel, PartialUser])
-def test_partial_defaults_to_missing(partial: type[Partial[Any]]) -> None:
+def test_partial_defaults_to_missing(
+    partial: type[PartialGuild | PartialChannel | PartialUser],
+) -> None:
     assert issubclass(partial, Partial)
-    fields = dataclasses.fields(partial)  # ty: ignore[invalid-argument-type]
+    fields = dataclasses.fields(partial)
     assert fields
     assert all(f.default is MISSING for f in fields)
     instance = partial()
