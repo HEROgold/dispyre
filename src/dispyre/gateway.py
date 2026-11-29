@@ -18,13 +18,14 @@ import json
 import random
 import sys
 from dataclasses import KW_ONLY, dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, NotRequired, TypedDict
 
 from dispyre.decode import decode, encode
 from dispyre.discord.events.gateway_events import (
     Hello,
     Identify,
     IdentifyConnectionProperties,
+    Ready,
     Resume,
 )
 from dispyre.discord.events.registry import RECEIVE_EVENTS, ReceiveEvent
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Sequence
 
     from dispyre.discord.events.gateway import GatewayIntents
+    from dispyre.jsontypes import JsonValue
     from dispyre.protocols import EventHandler, GatewayTransport
 
 __all__ = ["GATEWAY_URL", "Gateway"]
@@ -63,6 +65,17 @@ _KNOWN_EVENTS = frozenset(ReceiveEvent)
 
 def _default_properties() -> IdentifyConnectionProperties:
     return IdentifyConnectionProperties(os=sys.platform, browser="dispyre", device="dispyre")
+
+
+class _Frame(TypedDict):
+    """One gateway payload as it arrives, before its `d` is decoded into a model."""
+
+    op: int
+    d: JsonValue
+    s: NotRequired[int | None]
+    """Sequence number, sent with dispatches only."""
+    t: NotRequired[str | None]
+    """Event name, sent with dispatches only."""
 
 
 class _Reconnect(Exception):  # noqa: N818 - control flow inside `Gateway`, never leaves it
@@ -169,10 +182,10 @@ class Gateway:
                 return
             await self.sleep(interval)
 
-    async def _receive(self) -> dict[str, Any]:
+    async def _receive(self) -> _Frame:
         return json.loads(await self.transport.receive())
 
-    async def _handle(self, frame: dict[str, Any]) -> None:
+    async def _handle(self, frame: _Frame) -> None:
         match frame["op"]:
             case GatewayOpcodes.DISPATCH:
                 await self._dispatch(frame)
@@ -188,12 +201,16 @@ class Gateway:
                 await self.sleep(1 + 4 * self.jitter())
                 raise _Reconnect
 
-    async def _dispatch(self, frame: dict[str, Any]) -> None:
-        if isinstance(frame.get("s"), int):
-            self.sequence = frame["s"]
-        name: str = frame["t"]
-        payload = self._payload(name, frame.get("d"))
-        if name == ReceiveEvent.READY:
+    async def _dispatch(self, frame: _Frame) -> None:
+        """Track the sequence and session, then pass the decoded event to every handler."""
+        sequence = frame.get("s")
+        if isinstance(sequence, int):
+            self.sequence = sequence
+        name = frame.get("t")
+        if name is None:
+            return
+        payload = self._payload(name, frame["d"])
+        if isinstance(payload, Ready):
             self.session_id = payload.session_id
             self.resume_url = payload.resume_gateway_url
         for handler in self.handlers:
@@ -206,7 +223,7 @@ class Gateway:
         self.sequence = None
 
     @staticmethod
-    def _payload(name: str, data: object) -> Any:  # noqa: ANN401
+    def _payload(name: str, data: JsonValue) -> object:
         """Decode `data` into the event's model. Unknown events and empty ones stay raw."""
         if name not in _KNOWN_EVENTS:
             return data
