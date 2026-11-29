@@ -15,7 +15,7 @@ from dispyre.partial import Partial
 from dispyre.sentinel import MISSING, Missing
 
 if TYPE_CHECKING:
-    from dispyre.resolve import Resolver
+    from dispyre.protocols import PartialResolver
 
 
 class BitwisePermissionFlags(IntFlag):
@@ -295,7 +295,7 @@ class PartialRole(Partial[Role]):
     flags: int | Missing | None = MISSING
     """role flags combined as a bitfield"""
 
-    async def fetch(self, *, guild_id: Snowflake, resolver: Resolver | None = None) -> Role:
+    async def fetch(self, *, guild_id: Snowflake, resolver: PartialResolver | None = None) -> Role:
         """Fetch the full Role from Discord. Resolves through `resolver` or the active one."""
         return await self._fetch(resolver, guild_id=guild_id)
 

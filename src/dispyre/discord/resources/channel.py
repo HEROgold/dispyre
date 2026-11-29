@@ -15,7 +15,7 @@ from dispyre.partial import Partial
 from dispyre.sentinel import MISSING, Missing
 
 if TYPE_CHECKING:
-    from dispyre.resolve import Resolver
+    from dispyre.protocols import PartialResolver
 
 
 @model(kw_only=True)
@@ -327,7 +327,7 @@ class PartialChannel(Partial[Channel]):
     which indicates a layout view has not been set by a channel admin
     """
 
-    async def fetch(self, *, resolver: Resolver | None = None) -> Channel:
+    async def fetch(self, *, resolver: PartialResolver | None = None) -> Channel:
         """Fetch the full Channel from Discord. Resolves through `resolver` or the active one."""
         return await self._fetch(resolver)
 

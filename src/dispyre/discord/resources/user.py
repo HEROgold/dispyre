@@ -15,7 +15,7 @@ from dispyre.partial import Partial
 from dispyre.sentinel import MISSING, Missing
 
 if TYPE_CHECKING:
-    from dispyre.resolve import Resolver
+    from dispyre.protocols import PartialResolver
 
 
 @model(kw_only=True)
@@ -147,7 +147,7 @@ class PartialUser(Partial[User]):
     primary_guild: UserPrimaryGuild | Missing | None = MISSING
     """the user's primary guild"""
 
-    async def fetch(self, *, resolver: Resolver | None = None) -> User:
+    async def fetch(self, *, resolver: PartialResolver | None = None) -> User:
         """Fetch the full User from Discord. Resolves through `resolver` or the active one."""
         return await self._fetch(resolver)
 

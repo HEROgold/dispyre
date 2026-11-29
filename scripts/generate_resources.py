@@ -124,7 +124,7 @@ def render_imports(items: list[Item], used: set[str]) -> str:
     if aliases := sorted(used & {"ISO8601Timestamp", "Snowflake"}):
         lines.append(f"from {PACKAGE}._types import {', '.join(aliases)}\n")
     if "Resolver" in used:
-        lines.append("\nif TYPE_CHECKING:\n    from dispyre.resolve import Resolver\n")
+        lines.append("\nif TYPE_CHECKING:\n    from dispyre.protocols import PartialResolver\n")
     return "".join(lines)
 
 

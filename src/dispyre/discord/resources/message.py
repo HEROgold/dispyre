@@ -15,7 +15,7 @@ from dispyre.partial import Partial
 from dispyre.sentinel import MISSING, Missing
 
 if TYPE_CHECKING:
-    from dispyre.resolve import Resolver
+    from dispyre.protocols import PartialResolver
 
 
 @model(kw_only=True)
@@ -281,7 +281,7 @@ class PartialMessage(Partial[Message]):
     shared_client_theme: SharedClientThemeObject | Missing | None = MISSING
     """the custom client-side theme shared via the message"""
 
-    async def fetch(self, *, resolver: Resolver | None = None) -> Message:
+    async def fetch(self, *, resolver: PartialResolver | None = None) -> Message:
         """Fetch the full Message from Discord. Resolves through `resolver` or the active one."""
         return await self._fetch(resolver)
 

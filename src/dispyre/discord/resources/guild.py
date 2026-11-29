@@ -15,7 +15,7 @@ from dispyre.partial import Partial
 from dispyre.sentinel import MISSING, Missing
 
 if TYPE_CHECKING:
-    from dispyre.resolve import Resolver
+    from dispyre.protocols import PartialResolver
 
 
 @model(kw_only=True)
@@ -329,7 +329,7 @@ class PartialGuild(Partial[Guild]):
     incidents_data: IncidentsData | Missing | None = MISSING
     """the incidents data for this guild"""
 
-    async def fetch(self, *, resolver: Resolver | None = None) -> Guild:
+    async def fetch(self, *, resolver: PartialResolver | None = None) -> Guild:
         """Fetch the full Guild from Discord. Resolves through `resolver` or the active one."""
         return await self._fetch(resolver)
 
@@ -759,7 +759,9 @@ class PartialGuildMember(Partial[GuildMember]):
     collectibles: Collectible | Missing | None = MISSING
     """data for the member's collectibles"""
 
-    async def fetch(self, *, guild_id: Snowflake, resolver: Resolver | None = None) -> GuildMember:
+    async def fetch(
+        self, *, guild_id: Snowflake, resolver: PartialResolver | None = None
+    ) -> GuildMember:
         """Fetch the full GuildMember from Discord. Resolves through `resolver` or the active one."""
         return await self._fetch(resolver, guild_id=guild_id)
 
