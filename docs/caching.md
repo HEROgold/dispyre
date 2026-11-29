@@ -28,14 +28,14 @@ class TTLCache:
         self.ttl = ttl
         self.items = {}
 
-    def get(self, key, default, /):
+    def get(self, key, default=None, /):
         expires, value = self.items.get(key, (0, default))
         return value if expires > time.monotonic() else default
 
     def __setitem__(self, key, value, /):
         self.items[key] = (time.monotonic() + self.ttl, value)
 
-    def pop(self, key, default, /):
+    def pop(self, key, default=None, /):
         return self.items.pop(key, (0, default))[1]
 
 
