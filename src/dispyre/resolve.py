@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
     from dispyre.discord.rest.client import RestApi
     from dispyre.partial import Partial, Resolution
+    from dispyre.protocols import PartialResolver
 
 F = TypeVar("F")
 
@@ -26,10 +27,23 @@ class Resolver:
 
     The cache is off by default. `Resolver(api, cache={})` turns it on. Any
     `MutableMapping` works, so a caller who needs a size limit passes their own.
+
+    `api` can be left out when the resolver goes into `Client(resolvers=[...])`, which binds
+    it to the client's REST API.
     """
 
-    api: RestApi
+    api: RestApi | None = None
     cache: MutableMapping[tuple[Any, ...], Any] | None = None
+
+    def can_resolve(self, partial: Partial[Any]) -> bool:
+        """Return whether a REST route returns the full model of `partial`."""
+        from dispyre.resolvers import RESOLVERS  # noqa: PLC0415
+
+        return type(partial) in RESOLVERS
+
+    def bind(self, api: RestApi) -> Resolver:
+        """Return a copy that requests through `api`. The copy shares this resolver's cache."""
+        return dataclasses.replace(self, api=api)
 
     async def resolve(self, partial: Partial[F], **parents: str) -> F:
         """Return the full model for `partial`.
@@ -118,6 +132,11 @@ class Resolver:
         """Request the route and decode the reply into the full model."""
         from dispyre.decode import from_dict  # noqa: PLC0415
 
+        if self.api is None:
+            msg = (
+                "This Resolver has no api. Use Resolver(api) or put it in Client(resolvers=[...])."
+            )
+            raise RuntimeError(msg)
         data = await self.api.request(
             resolution.route, path={resolution.own: own_id, **parent_ids}, query={}
         )
@@ -139,10 +158,10 @@ def merge(entry: Any, partial: Any) -> Any:  # noqa: ANN401
     return dataclasses.replace(entry, **changes)
 
 
-_active: ContextVar[Resolver | None] = ContextVar("dispyre_resolver", default=None)
+_active: ContextVar[PartialResolver | None] = ContextVar("dispyre_resolver", default=None)
 
 
-def use(resolver: Resolver) -> None:
+def use(resolver: PartialResolver) -> None:
     """Make `resolver` the one `fetch` uses when it is not given one."""
     _active.set(resolver)
 

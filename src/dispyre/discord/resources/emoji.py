@@ -14,7 +14,7 @@ from dispyre.partial import Partial
 from dispyre.sentinel import MISSING, Missing
 
 if TYPE_CHECKING:
-    from dispyre.resolve import Resolver
+    from dispyre.protocols import PartialResolver
 
 
 @model(kw_only=True)
@@ -82,18 +82,20 @@ class PartialEmoji(Partial[Emoji]):
 
     @overload
     async def fetch(
-        self, *, application_id: Snowflake, resolver: Resolver | None = None
+        self, *, application_id: Snowflake, resolver: PartialResolver | None = None
     ) -> Emoji: ...
 
     @overload
-    async def fetch(self, *, guild_id: Snowflake, resolver: Resolver | None = None) -> Emoji: ...
+    async def fetch(
+        self, *, guild_id: Snowflake, resolver: PartialResolver | None = None
+    ) -> Emoji: ...
 
     async def fetch(
         self,
         *,
         application_id: Snowflake | None = None,
         guild_id: Snowflake | None = None,
-        resolver: Resolver | None = None,
+        resolver: PartialResolver | None = None,
     ) -> Emoji:
         """Fetch the full Emoji from Discord. Resolves through `resolver` or the active one."""
         parents = {

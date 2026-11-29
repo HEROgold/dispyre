@@ -498,7 +498,7 @@ def render_fetch(full: str, variants: list[tuple[str, ...]]) -> str:
         f"Fetch the full {full} from Discord. Resolves through `resolver` or the active one.",
         "        ",
     )
-    tail = "resolver: Resolver | None = None"
+    tail = "resolver: PartialResolver | None = None"
     lines: list[str] = []
     if len(variants) == 1:
         params = "".join(f"{p}: Snowflake, " for p in variants[0])

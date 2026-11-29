@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from dispyre.discord.rest.route import Route
-    from dispyre.resolve import Resolver
+    from dispyre.protocols import PartialResolver
 
 F = TypeVar("F")
 """The full model a partial stands for."""
@@ -34,7 +34,7 @@ class Partial(Generic[F]):
                 raise ValueError(msg)
         return str(value)
 
-    async def _fetch(self: Partial[F], resolver: Resolver | None, **parents: str) -> F:
+    async def _fetch(self: Partial[F], resolver: PartialResolver | None, **parents: str) -> F:
         """Resolve this partial to its full model through `resolver` or the active one."""
         from dispyre.resolve import _active  # noqa: PLC0415
 
