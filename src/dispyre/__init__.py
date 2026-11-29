@@ -1,6 +1,7 @@
 """Dispyre: a typed wrapper for Discord's API, with every optional part behind a Protocol."""
 
 from dispyre.client import Client
+from dispyre.discord.events.gateway import GatewayIntents
 from dispyre.discord.rest.client import RestApi
 from dispyre.discord.rest.route import Requester, Route
 from dispyre.gateway import Gateway
@@ -24,6 +25,7 @@ __all__ = [
     "EventHandler",
     "Gateway",
     "GatewayClosed",
+    "GatewayIntents",
     "GatewayTransport",
     "Missing",
     "PartialResolver",
