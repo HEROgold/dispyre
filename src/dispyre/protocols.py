@@ -14,14 +14,14 @@ it. It is re-exported from `dispyre`.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, TypeAlias, runtime_checkable
 
 if TYPE_CHECKING:
-    from collections.abc import Hashable, Mapping
     from contextlib import AbstractAsyncContextManager
 
     from dispyre.discord.rest.client import RestApi
     from dispyre.discord.rest.route import Route
+    from dispyre.jsontypes import PathParams, Response
     from dispyre.partial import F, Partial
 
 __all__ = [
@@ -33,6 +33,9 @@ __all__ = [
     "RateLimiter",
 ]
 
+CacheKey: TypeAlias = tuple[str, tuple[tuple[str, str], ...], tuple[tuple[str, str], ...]]
+"""`(operation id, path parameters, query parameters)`, as `Client` builds it."""
+
 
 @runtime_checkable
 class Cache(Protocol):
@@ -43,16 +46,16 @@ class Cache(Protocol):
     the route and its parameters. It never sees a request that changes data.
     """
 
-    def __setitem__(self, key: Hashable, value: Any, /) -> None:  # noqa: ANN401
+    def __setitem__(self, key: CacheKey, value: Response, /) -> None:
         """Store `value` under `key`."""
         ...
 
-    def get(self, key: Hashable, default: Any = None, /) -> Any:  # noqa: ANN401
-        """Return the entry for `key`, or `default` when there is none."""
+    def get(self, key: CacheKey, default: None = None, /) -> Response | None:
+        """Return the entry for `key`, or `None` when there is none."""
         ...
 
-    def pop(self, key: Hashable, default: Any = None, /) -> Any:  # noqa: ANN401
-        """Remove `key` and return its entry, or `default` when there is none."""
+    def pop(self, key: CacheKey, default: None = None, /) -> Response | None:
+        """Remove `key` and return its entry, or `None` when there is none."""
         ...
 
 
@@ -66,7 +69,7 @@ class RateLimiter(Protocol):
     given and leaves them in reverse.
     """
 
-    def limit(self, route: Route, path: Mapping[str, Any]) -> AbstractAsyncContextManager[Any]:
+    def limit(self, route: Route, path: PathParams) -> AbstractAsyncContextManager[object]:
         """Return an async context manager that wraps one request to `route`.
 
         `path` holds the filled path parameters, such as `{"channel_id": "5"}`, for limits
@@ -83,7 +86,7 @@ class PartialResolver(Protocol):
     `dispyre.Resolver` is one, and it fetches through the REST API.
     """
 
-    def can_resolve(self, partial: Partial[Any]) -> bool:
+    def can_resolve(self, partial: Partial[F]) -> bool:
         """Return whether this resolver handles `partial`."""
         ...
 

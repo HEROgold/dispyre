@@ -4227,11 +4227,12 @@ class RestApi(Requester):
             style: style of the widget image returned (see below) Default: shield.
 
         """
-        return await self.request(
+        data = await self.request(
             routes.GET_GUILD_WIDGET_PNG,
             path={"guild_id": guild_id},
             query=compact({"style": style}),
         )
+        return decode(bytes, data)
 
     async def create_interaction_response(
         self,
@@ -4335,11 +4336,12 @@ class RestApi(Requester):
         `GET /invites/{code}/target-users`
         https://docs.discord.com/developers/resources/invite#get-target-users
         """
-        return await self.request(
+        data = await self.request(
             routes.GET_INVITE_TARGET_USERS,
             path={"code": code},
             query=compact({}),
         )
+        return decode(str, data)
 
     async def update_invite_target_users(
         self, code: str, *, body: dict[str, Any], files: Mapping[str, bytes] | None = None

@@ -130,7 +130,7 @@ class Resolver:
         parent_ids: dict[str, str],
     ) -> Any:  # noqa: ANN401
         """Request the route and decode the reply into the full model."""
-        from dispyre.decode import from_dict  # noqa: PLC0415
+        from dispyre.decode import decode  # noqa: PLC0415
 
         if self.api is None:
             msg = (
@@ -140,7 +140,7 @@ class Resolver:
         data = await self.api.request(
             resolution.route, path={resolution.own: own_id, **parent_ids}, query={}
         )
-        return from_dict(resolution.full, data)
+        return decode(resolution.full, data)
 
 
 def merge(entry: Any, partial: Any) -> Any:  # noqa: ANN401

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from dispyre.discord.rest import RestApi
 
@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from dispyre.discord.rest import Route
+    from dispyre.jsontypes import JsonValue, PathParams, QueryParams, Response
 
 
 class Recorder(RestApi):
@@ -19,21 +20,23 @@ class Recorder(RestApi):
     path gets `answer`.
     """
 
-    def __init__(self, answer: object = None, answers: Mapping[str, object] | None = None) -> None:
+    def __init__(
+        self, answer: JsonValue = None, answers: Mapping[str, JsonValue] | None = None
+    ) -> None:
         self.answer = answer
         self.answers = dict(answers or {})
-        self.sent: list[dict[str, Any]] = []
+        self.sent: list[dict[str, object]] = []
 
     async def request(  # noqa: PLR0913
         self,
         route: Route,
         *,
-        path: Mapping[str, Any],
-        query: Mapping[str, Any],
-        body: object = None,
+        path: PathParams,
+        query: QueryParams,
+        body: JsonValue = None,
         files: Mapping[str, bytes] | None = None,  # noqa: ARG002
         reason: str | None = None,
-    ) -> object:
+    ) -> Response:
         self.sent.append(
             {
                 "route": route,

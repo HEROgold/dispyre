@@ -15,6 +15,9 @@ from dispyre.discord.rest import schemas as S  # noqa: N812
 from dispyre.discord.topics import OAuth2Scope
 from tests.conftest import Recorder
 
+if typing.TYPE_CHECKING:
+    from dispyre.jsontypes import JsonObject, JsonValue
+
 
 def test_route_table_is_complete() -> None:
     assert len(ROUTES) > 250  # noqa: PLR2004
@@ -71,13 +74,18 @@ def test_empty_responses_return_none() -> None:
 
 def test_union_members_decode_by_their_type_field() -> None:
     hints = typing.get_type_hints(S.MessageCreateRequest)
-    row = {"type": 1, "components": [{"type": 2, "style": 1, "custom_id": "go", "label": "Go"}]}
-    section = {
+    row: JsonObject = {
+        "type": 1,
+        "components": [{"type": 2, "style": 1, "custom_id": "go", "label": "Go"}],
+    }
+    section: JsonObject = {
         "type": 9,
         "components": [{"type": 10, "content": "hi"}],
         "accessory": {"type": 2, "style": 5, "url": "https://example.com", "label": "Open"},
     }
-    decoded = decode(hints["components"], [row, section])
+    components: list[JsonValue] = [row, section]
+    decoded = decode(hints["components"], components)
+    assert isinstance(decoded, list)
     assert isinstance(decoded[0], S.ActionRowComponentForMessageRequest)
     assert isinstance(decoded[0].components[0], S.ButtonComponentForMessageRequest)
     assert isinstance(decoded[1], S.SectionComponentForMessageRequest)

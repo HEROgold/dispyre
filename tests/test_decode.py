@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import IntEnum, IntFlag
+from typing import TYPE_CHECKING
 
 from dispyre.base import model
 from dispyre.decode import encode, from_dict
@@ -17,6 +18,9 @@ from dispyre.discord.resources import (
 )
 from dispyre.discord.resources._types import Snowflake, snowflake_time
 from dispyre.sentinel import MISSING, Missing
+
+if TYPE_CHECKING:
+    from dispyre.jsontypes import JsonObject
 
 
 class Color(IntEnum):
@@ -74,13 +78,13 @@ def test_unknown_values_and_keys_are_tolerated() -> None:
 
 
 def test_union_picks_the_model_whose_required_keys_are_present() -> None:
-    leaf = {"name": "a"}
+    leaf: JsonObject = {"name": "a"}
     assert from_dict(Root, {"leaf": leaf, "either": {"size": 3}}).either == Other(size=3)
     assert from_dict(Root, {"leaf": leaf, "either": {"name": "x"}}).either == Leaf(name="x")
 
 
 # Example payload from https://docs.discord.com/developers/resources/user#user-object
-USER = {
+USER: JsonObject = {
     "id": "80351110224678912",
     "username": "Nelly",
     "global_name": None,

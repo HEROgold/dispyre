@@ -8,11 +8,13 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 from urllib.parse import quote
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from dispyre.jsontypes import Hint, JsonValue, PathParams, QueryParams, QueryValue, Response
 
 BASE_URL = "https://discord.com/api/v10"
 
@@ -28,14 +30,14 @@ class Route:
     path_params: tuple[str, ...] = ()
     query: tuple[str, ...] = ()
     required_query: tuple[str, ...] = ()
-    body: Any = None
+    body: Hint = None
     """Type of the request body, or `None` when the endpoint takes none."""
     body_required: bool = False
     multipart: bool = False
     """The endpoint also accepts `multipart/form-data`, so files can ride along."""
     form: bool = False
     """The endpoint takes `application/x-www-form-urlencoded` instead of JSON."""
-    response: Any = None
+    response: Hint = None
     """Type the response decodes into, or `None` for an empty response."""
     summary: str = ""
     docs: str = ""
@@ -76,12 +78,12 @@ class Requester(Protocol):
         self,
         route: Route,
         *,
-        path: Mapping[str, Any],
-        query: Mapping[str, Any],
-        body: Any = None,  # noqa: ANN401 - JSON-ready data from `dispyre.decode.encode`
+        path: PathParams,
+        query: QueryParams,
+        body: JsonValue = None,
         files: Mapping[str, bytes] | None = None,
         reason: str | None = None,
-    ) -> Any:  # noqa: ANN401 - the decoded JSON body, `bytes` or `str`
+    ) -> Response:
         """Send the request and return the parsed response body.
 
         `path` fills `route.path`, `query` is already stripped of unset values and `body` is
@@ -90,6 +92,6 @@ class Requester(Protocol):
         """
 
 
-def compact(values: Mapping[str, Any]) -> dict[str, Any]:
+def compact(values: Mapping[str, QueryValue | None]) -> dict[str, QueryValue]:
     """Drop the `None` entries, so unset optional query parameters aren't sent."""
     return {key: value for key, value in values.items() if value is not None}

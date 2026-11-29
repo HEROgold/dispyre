@@ -732,7 +732,7 @@ def render_method(op: Operation) -> str:
     request = "await self.request(\n            " + ",\n            ".join(call) + ",\n        )"
     if returns == "None":
         lines.append(f"        {request}")
-    elif returns in {"Any", "bytes", "str"}:
+    elif returns == "Any":
         lines.append(f"        return {request}")
     else:
         lines.append(f"        data = {request}")

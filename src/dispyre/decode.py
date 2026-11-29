@@ -29,17 +29,21 @@ import typing
 from collections.abc import Mapping
 from enum import Enum, Flag
 from functools import cache
-from typing import TYPE_CHECKING, Any, Literal, TypeVar, get_args, get_origin, get_type_hints
+from typing import TYPE_CHECKING, Literal, TypeVar, get_args, get_origin, get_type_hints, overload
 
 from dispyre.sentinel import MISSING
 
 if TYPE_CHECKING:
+    from typing import Any
+
     from _typeshed import DataclassInstance
+
+    from dispyre.jsontypes import Hint, JsonObject, JsonValue, Response
 
 T = TypeVar("T")
 
 
-def from_dict(cls: type[T], data: Mapping[str, Any]) -> T:
+def from_dict(cls: type[T], data: Mapping[str, JsonValue]) -> T:
     """Build `cls` from a JSON object, decoding nested values by their annotations."""
     kwargs = {
         name: decode(hint, data[key]) for name, (key, hint) in _fields(cls).items() if key in data
@@ -47,26 +51,36 @@ def from_dict(cls: type[T], data: Mapping[str, Any]) -> T:
     return cls(**kwargs)
 
 
-def decode(hint: Any, value: Any) -> Any:  # noqa: ANN401 - dispatches on any type hint
-    """Decode one JSON value into the type `hint` describes."""
+@overload
+def decode(hint: type[T], value: Response) -> T: ...
+@overload
+def decode(hint: Hint, value: Response) -> Any: ...  # noqa: ANN401 - see the docstring
+def decode(hint: Hint, value: Response) -> object:
+    """Decode one JSON value into the type `hint` describes.
+
+    A class such as `Guild` returns `Guild`. A union such as `Guild | None` or a generic such as
+    `list[Guild]` returns `Any`, because Python can't yet express "the type this annotation
+    describes" (PEP 747 `TypeForm`). This is the one `Any` in the signatures: the generated
+    REST methods return `decode(A | B, data)` and rely on it matching their declared return type.
+    """
     hint = _unwrap_newtype(hint)
-    if value is None or hint is Any:
+    if value is None:
         return value
     origin = get_origin(hint)
     if origin in (types.UnionType, typing.Union):
         return _decode_union(get_args(hint), value)
     if origin is list and isinstance(value, list):
-        (item,) = get_args(hint) or (Any,)
+        (item,) = get_args(hint) or (object,)
         return [decode(item, element) for element in value]
     if origin is dict and isinstance(value, Mapping):
-        key_hint, value_hint = get_args(hint) or (Any, Any)
+        key_hint, value_hint = get_args(hint) or (object, object)
         return {decode(key_hint, k): decode(value_hint, v) for k, v in value.items()}
     if isinstance(hint, type):
         return _decode_class(hint, value)
     return value
 
 
-def encode(value: Any) -> Any:  # noqa: ANN401 - mirrors `decode`: any model, list or scalar
+def encode(value: object) -> JsonValue:
     """Turn a model (or a list or dict of them) into JSON-ready data.
 
     Optional fields left at `None` are dropped; a required field that is `None` stays, because
@@ -74,7 +88,7 @@ def encode(value: Any) -> Any:  # noqa: ANN401 - mirrors `decode`: any model, li
     """
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         keys = _fields(type(value))
-        result: dict[str, Any] = {}
+        result: JsonObject = {}
         for f in dataclasses.fields(value):
             item = getattr(value, f.name)
             if (item is None and f.default is None) or item is MISSING:
@@ -87,10 +101,13 @@ def encode(value: Any) -> Any:  # noqa: ANN401 - mirrors `decode`: any model, li
         return {key: encode(item) for key, item in value.items()}
     if isinstance(value, list | tuple):
         return [encode(item) for item in value]
-    return value
+    if value is None or isinstance(value, bool | int | float | str):
+        return value
+    msg = f"Cannot encode a {type(value).__name__}"
+    raise TypeError(msg)
 
 
-def _decode_class(hint: type, value: Any) -> Any:  # noqa: ANN401
+def _decode_class(hint: type, value: Response) -> object:
     if dataclasses.is_dataclass(hint) and isinstance(value, Mapping):
         return from_dict(hint, value)
     if issubclass(hint, Flag) and isinstance(value, int):
@@ -104,7 +121,7 @@ def _decode_class(hint: type, value: Any) -> Any:  # noqa: ANN401
     return value
 
 
-def _decode_union(options: tuple[Any, ...], value: Any) -> Any:  # noqa: ANN401
+def _decode_union(options: tuple[Hint, ...], value: Response) -> object:
     """Pick the union member that fits `value`, then decode with it."""
     options = tuple(
         _unwrap_newtype(option)
@@ -124,9 +141,13 @@ def _decode_union(options: tuple[Any, ...], value: Any) -> Any:  # noqa: ANN401
     return value
 
 
-def _decode_model_union(options: tuple[Any, ...], value: Mapping[str, Any]) -> Any:  # noqa: ANN401
+def _decode_model_union(options: tuple[Hint, ...], value: Mapping[str, JsonValue]) -> object:
     """Pick the model `value` fits: by discriminator, else by its required keys."""
-    models = [option for option in options if dataclasses.is_dataclass(option)]
+    models = [
+        option
+        for option in options
+        if isinstance(option, type) and dataclasses.is_dataclass(option)
+    ]
     tagged = [option for option in models if _tag_matches(option, value)]
     for group in (tagged, models):
         for option in group:
@@ -136,22 +157,22 @@ def _decode_model_union(options: tuple[Any, ...], value: Mapping[str, Any]) -> A
     return from_dict(chosen[0], value) if chosen else value
 
 
-def _is_missing(option: Any) -> bool:  # noqa: ANN401
+def _is_missing(option: Hint) -> bool:
     """Whether `option` is the `Missing` literal type."""
     return get_origin(option) is Literal and get_args(option) == (MISSING,)
 
 
-def _unwrap_newtype(hint: Any) -> Any:  # noqa: ANN401
+def _unwrap_newtype(hint: Hint) -> Hint:
     while hasattr(hint, "__supertype__"):
         hint = hint.__supertype__
     return hint
 
 
 @cache
-def _fields(cls: type[DataclassInstance]) -> dict[str, tuple[str, Any]]:
+def _fields(cls: type[DataclassInstance]) -> dict[str, tuple[str, Hint]]:
     """`{attribute: (json key, resolved type hint)}` for a dataclass."""
     hints = get_type_hints(cls)
-    result: dict[str, tuple[str, Any]] = {}
+    result: dict[str, tuple[str, Hint]] = {}
     for f in dataclasses.fields(cls):
         key = f.name[:-1] if f.name.endswith("_") and keyword.iskeyword(f.name[:-1]) else f.name
         result[f.name] = (f.metadata.get("key", key), hints[f.name])
@@ -159,7 +180,7 @@ def _fields(cls: type[DataclassInstance]) -> dict[str, tuple[str, Any]]:
 
 
 @cache
-def _tags(cls: type[DataclassInstance]) -> dict[str, frozenset[Any]]:
+def _tags(cls: type[DataclassInstance]) -> dict[str, frozenset[object]]:
     """`{json key: allowed values}` for `Literal[...]` fields, which tell union members apart."""
     return {
         key: frozenset(get_args(hint))
@@ -168,7 +189,7 @@ def _tags(cls: type[DataclassInstance]) -> dict[str, frozenset[Any]]:
     }
 
 
-def _tag_matches(cls: type[DataclassInstance], value: Mapping[str, Any]) -> bool:
+def _tag_matches(cls: type[DataclassInstance], value: Mapping[str, JsonValue]) -> bool:
     tags = _tags(cls)
     return bool(tags) and all(
         key in value and value[key] in allowed for key, allowed in tags.items()
@@ -186,5 +207,5 @@ def _required_keys(cls: type[DataclassInstance]) -> frozenset[str]:
 
 
 @cache
-def _enum_values(cls: type[Enum]) -> frozenset[Any]:
+def _enum_values(cls: type[Enum]) -> frozenset[object]:
     return frozenset(member.value for member in cls)
