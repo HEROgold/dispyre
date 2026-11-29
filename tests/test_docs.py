@@ -14,7 +14,6 @@ import asyncio
 import inspect
 import re
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -32,7 +31,7 @@ def blocks(page: Path) -> list[str]:
     return [code for code in found if not code.startswith("# not run")]
 
 
-def run_block(code: str, namespace: dict[str, Any], name: str) -> None:
+def run_block(code: str, namespace: dict[str, object], name: str) -> None:
     """Run one block, allowing a top-level `await`."""
     compiled = compile(code, name, "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
     result = eval(compiled, namespace)  # noqa: S307 - the docs are our own code
@@ -40,8 +39,9 @@ def run_block(code: str, namespace: dict[str, Any], name: str) -> None:
         asyncio.run(result)
 
 
-def sent(namespace: dict[str, Any]) -> list[str]:
-    return [request["route"].operation_id for request in namespace["requester"].sent]
+def sent(requester: Answering) -> list[str]:
+    """The operation ids the examples sent through `requester`."""
+    return [request["route"].operation_id for request in requester.sent]
 
 
 def test_every_page_has_a_runnable_example_or_none_at_all() -> None:
@@ -50,8 +50,9 @@ def test_every_page_has_a_runnable_example_or_none_at_all() -> None:
 
 @pytest.mark.parametrize("page", PAGES, ids=lambda page: page.name)
 def test_the_examples_run(page: Path) -> None:
-    namespace: dict[str, Any] = {
-        "requester": Answering(),
+    requester = Answering()
+    namespace: dict[str, object] = {
+        "requester": requester,
         "transport": FakeTransport(),
         "token": "token",
         "channel_id": "5",
@@ -60,8 +61,8 @@ def test_the_examples_run(page: Path) -> None:
     for index, code in enumerate(blocks(page)):
         run_block(code, namespace, f"{page.name}[{index}]")
     if page.name == "caching.md":
-        assert sent(namespace).count("get_guild") == 1
+        assert sent(requester).count("get_guild") == 1
     if page.name == "index.md":
-        assert "create_message" in sent(namespace)
+        assert "create_message" in sent(requester)
     if page.name == "resolving.md":
-        assert "get_guild" in sent(namespace)
+        assert "get_guild" in sent(requester)

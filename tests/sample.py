@@ -6,14 +6,17 @@ import dataclasses
 import types
 import typing
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Literal, get_args, get_origin, get_type_hints
+from typing import TYPE_CHECKING, Literal, get_args, get_origin, get_type_hints
 
 from tests.conftest import Recorder
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from _typeshed import DataclassInstance
+
     from dispyre import Route
+    from dispyre.jsontypes import Hint, JsonObject, JsonValue, PathParams, QueryParams, Response
 
 _TIMESTAMP = "2020-01-01T00:00:00+00:00"
 
@@ -25,18 +28,18 @@ class Answering(Recorder):
         self,
         route: Route,
         *,
-        path: Mapping[str, Any],
-        query: Mapping[str, Any],
-        body: object = None,
+        path: PathParams,
+        query: QueryParams,
+        body: JsonValue = None,
         files: Mapping[str, bytes] | None = None,
         reason: str | None = None,
-    ) -> object:
+    ) -> Response:
         """Record the request and answer with a sample of `route.response`."""
         await super().request(route, path=path, query=query, body=body, files=files, reason=reason)
         return None if route.response is None else sample(route.response)
 
 
-def sample(hint: Any) -> Any:  # noqa: ANN401, PLR0911, C901
+def sample(hint: Hint) -> JsonValue:  # noqa: PLR0911, C901
     """Return JSON data that decodes into `hint`, with every required field filled in."""
     while hasattr(hint, "__supertype__"):
         hint = hint.__supertype__
@@ -66,9 +69,9 @@ def sample(hint: Any) -> Any:  # noqa: ANN401, PLR0911, C901
     return None
 
 
-def _model(cls: Any) -> dict[str, Any]:  # noqa: ANN401
+def _model(cls: type[DataclassInstance]) -> JsonObject:
     hints = get_type_hints(cls)
-    data: dict[str, Any] = {}
+    data: JsonObject = {}
     for field in dataclasses.fields(cls):
         required = (
             field.default is dataclasses.MISSING and field.default_factory is dataclasses.MISSING
