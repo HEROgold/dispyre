@@ -12,6 +12,7 @@ from dispyre import Client, Gateway, GatewayClosed, Resolver
 from dispyre.discord.events.gateway import GatewayIntents
 from dispyre.discord.events.gateway_events import MessageDelete, Ready
 from dispyre.discord.resources import Guild
+from dispyre.discord.resources._types import Snowflake
 from dispyre.discord.topics import GatewayOpcodes
 from tests.conftest import Recorder
 from tests.test_resolve import guild_json
@@ -45,10 +46,6 @@ DELETE = {
     "t": "MESSAGE_DELETE",
     "d": {"id": "7", "channel_id": "8"},
 }
-
-
-def frame(data: dict[str, Any]) -> str:
-    return json.dumps(data)
 
 
 class FakeTransport:
@@ -93,6 +90,10 @@ class FakeTransport:
 
     def ops(self) -> list[int]:
         return [sent["op"] for sent in self.sent]
+
+
+def frame(data: dict[str, Any]) -> str:
+    return json.dumps(data)
 
 
 async def no_wait(_: float) -> None:
@@ -152,7 +153,7 @@ def test_it_identifies_and_decodes_events() -> None:
     assert identify["d"]["intents"] == 3  # noqa: PLR2004
     assert [name for name, _ in seen] == ["READY", "MESSAGE_DELETE"]
     assert isinstance(seen[0][1], Ready)
-    assert seen[1][1] == MessageDelete(id="7", channel_id="8")  # ty: ignore[invalid-argument-type]
+    assert seen[1][1] == MessageDelete(id=Snowflake("7"), channel_id=Snowflake("8"))
     assert (gateway.session_id, gateway.sequence) == ("abc", 2)
 
 

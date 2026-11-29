@@ -61,12 +61,12 @@ _NEW_SESSION = frozenset(
 _KNOWN_EVENTS = frozenset(ReceiveEvent)
 
 
-class _Reconnect(Exception):  # noqa: N818 - control flow inside `Gateway`, never leaves it
-    """Leave the read loop and connect again."""
-
-
 def _default_properties() -> IdentifyConnectionProperties:
     return IdentifyConnectionProperties(os=sys.platform, browser="dispyre", device="dispyre")
+
+
+class _Reconnect(Exception):  # noqa: N818 - control flow inside `Gateway`, never leaves it
+    """Leave the read loop and connect again."""
 
 
 @dataclass
