@@ -16,9 +16,11 @@ from dispyre.partial import Partial
 from tests.conftest import Recorder
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Mapping
+    from collections.abc import AsyncGenerator, Hashable, Mapping
 
     from dispyre import Route
+    from dispyre.discord.rest.client import RestApi
+    from dispyre.partial import F
 
 
 class PlainRequester:
@@ -37,6 +39,22 @@ class PlainRequester:
         return {"id": "5"}
 
 
+class PlainCache:
+    """A cache that is not a `dict`, with only the three methods `Cache` asks for."""
+
+    def __init__(self) -> None:
+        self.entries: dict[Hashable, Any] = {}
+
+    def __setitem__(self, key: Hashable, value: Any, /) -> None:  # noqa: ANN401
+        self.entries[key] = value
+
+    def get(self, key: Hashable, default: Any = None, /) -> Any:  # noqa: ANN401
+        return self.entries.get(key, default)
+
+    def pop(self, key: Hashable, default: Any = None, /) -> Any:  # noqa: ANN401
+        return self.entries.pop(key, default)
+
+
 class PlainLimiter:
     @asynccontextmanager
     async def limit(self, route: Route, path: Mapping[str, Any]) -> AsyncGenerator[None]:  # noqa: ARG002
@@ -47,11 +65,11 @@ class PlainResolver:
     def can_resolve(self, partial: object) -> bool:  # noqa: ARG002
         return False
 
-    def bind(self, api: object) -> PlainResolver:  # noqa: ARG002
+    def bind(self, api: RestApi) -> PartialResolver:  # noqa: ARG002
         return self
 
-    async def resolve(self, partial: object, **parents: str) -> object:  # noqa: ARG002
-        return partial
+    async def resolve(self, partial: Partial[F], **parents: str) -> F:
+        raise NotImplementedError
 
     def feed(self, event: str, payload: object) -> None:
         """Do nothing."""
@@ -71,7 +89,7 @@ async def handler(event: str, payload: object, /) -> None: ...
 
 def test_plain_objects_satisfy_the_protocols() -> None:
     assert isinstance(PlainRequester(), Requester)
-    assert isinstance({}, Cache)
+    assert isinstance(PlainCache(), Cache)
     assert isinstance(PlainLimiter(), RateLimiter)
     assert isinstance(PlainResolver(), PartialResolver)
     assert isinstance(PlainTransport(), GatewayTransport)
