@@ -3,6 +3,7 @@
 from dispyre.client import Client
 from dispyre.discord.rest.client import RestApi
 from dispyre.discord.rest.route import Requester, Route
+from dispyre.gateway import Gateway
 from dispyre.protocols import (
     Cache,
     EventHandler,
@@ -21,6 +22,7 @@ __all__ = [
     "Cache",
     "Client",
     "EventHandler",
+    "Gateway",
     "GatewayClosed",
     "GatewayTransport",
     "Missing",
