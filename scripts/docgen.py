@@ -203,11 +203,6 @@ class Endpoint:
     """`(page, anchor)` of every link in the first paragraph, in order. The first one that
     names a registered model is the model the endpoint returns."""
 
-    @property
-    def model_link(self) -> tuple[str, str] | None:
-        """`(page, anchor)` of the first link in the first paragraph, if there is one."""
-        return self.model_links[0] if self.model_links else None
-
     def model(self, registry: Registry) -> str | None:
         """Name of the model the endpoint returns: the first link that resolves to one."""
         for target in self.model_links:
@@ -544,9 +539,7 @@ def render_model(item: Model, fetch: list[tuple[str, ...]] | None = None) -> str
         docstring(summary, extra=source),
     ]
     for f in item.fields:
-        default = " = None" if f.optional else ""
-        if item.partial_of:
-            default = " = MISSING"
+        default = " = MISSING" if item.partial_of else " = None" if f.optional else ""
         lines.append(f"\n    {f.name}: {f.annotation}{default}")
         if f.doc:
             lines.append(docstring(f.doc))

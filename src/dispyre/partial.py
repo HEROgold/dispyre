@@ -8,8 +8,6 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 from dispyre.sentinel import MISSING
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from dispyre.discord.rest.route import Route
     from dispyre.resolve import Resolver
 
@@ -36,9 +34,9 @@ class Partial(Generic[F]):
 
     async def _fetch(self: Partial[F], resolver: Resolver | None, **parents: str) -> F:
         """Resolve this partial to its full model through `resolver` or the active one."""
-        from dispyre.resolve import _active  # noqa: PLC0415
+        from dispyre.resolve import current  # noqa: PLC0415
 
-        active = resolver or _active.get()
+        active = resolver or current()
         if active is None:
             msg = (
                 "No resolver is active. Call dispyre.use(Resolver(api)) before creating "
@@ -60,9 +58,12 @@ class Resolution:
     """The route's last path parameter, which takes the partial's own id."""
     parents: tuple[str, ...]
     """The route's other path parameters, in path order."""
-    from_partial: Mapping[str, str]
-    """A parent parameter to the field on the partial that holds it, such as `channel_id`."""
+    from_partial: tuple[str, ...]
+    """Parents the partial carries itself, as a field of the same name, such as `channel_id`."""
     own_field: str
     """The field path that holds the object's own id: `id`, or `user.id` for a member."""
-    scoped: bool
-    """The own id repeats across parents, so the cache key includes them."""
+
+    @property
+    def scoped(self) -> bool:
+        """Whether the own id repeats across parents, so the cache key includes them."""
+        return self.own_field != "id"

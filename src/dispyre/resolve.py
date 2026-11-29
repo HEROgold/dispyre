@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import cache
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from dispyre.sentinel import MISSING
@@ -45,37 +46,30 @@ class Resolver:
             msg = f"{type(partial).__name__} has no route that returns its full model"
             raise TypeError(msg)
 
-        known: dict[str, str] = {}
-        for resolution in resolutions:
-            for parent, field in resolution.from_partial.items():
-                value = getattr(partial, field, MISSING)
-                if value is not MISSING and value is not None:
-                    known[parent] = str(value)
-        for parent, value in parents.items():
-            known.setdefault(parent, value)
-
-        resolution = next((r for r in resolutions if set(r.parents) == set(known)), None)
-        if resolution is None:
+        candidates = [(r, _known_parents(partial, r, parents)) for r in resolutions]
+        match = next(((r, known) for r, known in candidates if set(known) == set(r.parents)), None)
+        if match is None:
             accepted = [sorted(r.parents) for r in resolutions]
             allowed = {parent for r in resolutions for parent in r.parents}
             unexpected = sorted(set(parents) - allowed)
-            msg = f"{type(partial).__name__} takes the parents {accepted}, got {sorted(known)}"
+            got = sorted({parent for _, known in candidates for parent in known})
+            msg = f"{type(partial).__name__} takes the parents {accepted}, got {got}"
             if unexpected:
                 msg += f"; unexpected keywords: {unexpected}"
             raise ValueError(msg)
 
+        resolution, parent_ids = match
         own_id = partial.require_id(resolution.own_field)
-        parent_ids = {name: known[name] for name in resolution.parents}
 
         if self.cache is None:
-            return await self._fetch(resolution, own_id, parent_ids)
+            return await self._request(resolution, own_id, parent_ids)
 
         key = (resolution.full, *(parent_ids.values() if resolution.scoped else ()), own_id)
         entry = self.cache.get(key)
         if isinstance(entry, resolution.full):
             result = merge(entry, partial)
         else:
-            result = await self._fetch(resolution, own_id, parent_ids)
+            result = await self._request(resolution, own_id, parent_ids)
         self.cache[key] = result
         return result
 
@@ -91,25 +85,20 @@ class Resolver:
             return
 
         from dispyre.discord.resources import Channel, Guild  # noqa: PLC0415
-        from dispyre.resolvers import RESOLVERS  # noqa: PLC0415
 
         payload_id = getattr(payload, "id", None)
         if payload_id is None or payload_id is MISSING:
             return
-        if event == "GUILD_DELETE":
-            self.cache.pop((Guild, str(payload_id)), None)
-            return
-        if event in {"CHANNEL_DELETE", "THREAD_DELETE"}:
-            self.cache.pop((Channel, str(payload_id)), None)
+        deleted = {"GUILD_DELETE": Guild, "CHANNEL_DELETE": Channel, "THREAD_DELETE": Channel}
+        if event in deleted:
+            self.cache.pop((deleted[event], str(payload_id)), None)
             return
 
-        for resolutions in RESOLVERS.values():
-            for resolution in resolutions:
-                if not resolution.scoped and isinstance(payload, resolution.full):
-                    self.cache[(resolution.full, str(payload_id))] = payload
-                    return
+        full = next((m for m in _unscoped_models() if isinstance(payload, m)), None)
+        if full is not None:
+            self.cache[(full, str(payload_id))] = payload
 
-    async def _fetch(
+    async def _request(
         self,
         resolution: Resolution,
         own_id: str,
@@ -147,8 +136,33 @@ def use(resolver: Resolver) -> None:
     _active.set(resolver)
 
 
+def current() -> Resolver | None:
+    """Return the resolver `use` made active, or `None`."""
+    return _active.get()
+
+
 def feed(event: str, payload: object) -> None:
     """Forward a gateway event to the active resolver. Does nothing when none is active."""
     resolver = _active.get()
     if resolver is not None:
         resolver.feed(event, payload)
+
+
+def _known_parents(
+    partial: Partial[Any], resolution: Resolution, given: dict[str, str]
+) -> dict[str, str]:
+    """Parent ids for `resolution`: the caller's, overridden by those the partial carries."""
+    known = dict(given)
+    for parent in resolution.from_partial:
+        value = getattr(partial, parent, MISSING)
+        if value is not MISSING and value is not None:
+            known[parent] = str(value)
+    return known
+
+
+@cache
+def _unscoped_models() -> tuple[type, ...]:
+    """Full models whose own id alone keys the cache, so a gateway payload can be stored."""
+    from dispyre.resolvers import RESOLVERS  # noqa: PLC0415
+
+    return tuple(dict.fromkeys(r.full for rs in RESOLVERS.values() for r in rs if not r.scoped))
