@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, Any, assert_type
+from typing import TYPE_CHECKING, assert_type
 
 import pytest
 
@@ -33,10 +33,13 @@ from dispyre.sentinel import MISSING
 from tests.conftest import Recorder
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Coroutine
+
+    from dispyre.jsontypes import JsonObject
+    from dispyre.resolve import ResolverKey
 
 
-def guild_json(guild_id: str = "1", name: str = "Old") -> dict[str, Any]:
+def guild_json(guild_id: str = "1", name: str = "Old") -> JsonObject:
     return {
         "id": guild_id,
         "name": name,
@@ -70,11 +73,11 @@ def guild_json(guild_id: str = "1", name: str = "Old") -> dict[str, Any]:
     }
 
 
-def channel_json(channel_id: str = "2") -> dict[str, Any]:
+def channel_json(channel_id: str = "2") -> JsonObject:
     return {"id": channel_id, "type": 0, "name": "general"}
 
 
-def user_json(user_id: str = "7") -> dict[str, Any]:
+def user_json(user_id: str = "7") -> JsonObject:
     return {
         "id": user_id,
         "username": "u",
@@ -84,7 +87,7 @@ def user_json(user_id: str = "7") -> dict[str, Any]:
     }
 
 
-def role_json(role_id: str = "3") -> dict[str, Any]:
+def role_json(role_id: str = "3") -> JsonObject:
     return {
         "id": role_id,
         "name": "mods",
@@ -99,7 +102,7 @@ def role_json(role_id: str = "3") -> dict[str, Any]:
     }
 
 
-def member_json(user_id: str = "7") -> dict[str, Any]:
+def member_json(user_id: str = "7") -> JsonObject:
     return {
         "user": user_json(user_id),
         "roles": [],
@@ -110,7 +113,7 @@ def member_json(user_id: str = "7") -> dict[str, Any]:
     }
 
 
-def message_json(message_id: str = "4", channel_id: str = "2") -> dict[str, Any]:
+def message_json(message_id: str = "4", channel_id: str = "2") -> JsonObject:
     return {
         "id": message_id,
         "channel_id": channel_id,
@@ -143,7 +146,7 @@ def test_cache_off_fetches_every_time() -> None:
 
 def test_cache_on_hits_after_a_miss() -> None:
     api = Recorder(answer=guild_json())
-    cache: dict[tuple[Any, ...], Any] = {}
+    cache: dict[ResolverKey, object] = {}
     resolver = Resolver(api, cache=cache)
     first = asyncio.run(resolver.resolve(PartialGuild(id=Snowflake("1"))))
     second = asyncio.run(resolver.resolve(PartialGuild(id=Snowflake("1"))))
@@ -154,7 +157,7 @@ def test_cache_on_hits_after_a_miss() -> None:
 
 def test_merge_sets_given_fields_and_keeps_the_rest() -> None:
     api = Recorder(answer=guild_json())
-    cache: dict[tuple[Any, ...], Any] = {}
+    cache: dict[ResolverKey, object] = {}
     resolver = Resolver(api, cache=cache)
     held = asyncio.run(resolver.resolve(PartialGuild(id=Snowflake("1"))))
     assert held.icon == "abc"
@@ -179,7 +182,7 @@ def test_merge_function_leaves_the_entry_alone() -> None:
 
 def test_no_entry_fetches_without_merging() -> None:
     api = Recorder(answer=guild_json())
-    cache: dict[tuple[Any, ...], Any] = {}
+    cache: dict[ResolverKey, object] = {}
     resolver = Resolver(api, cache=cache)
     guild = asyncio.run(resolver.resolve(PartialGuild(id=Snowflake("1"), name="Ignored")))
     assert guild.name == "Old"
@@ -189,7 +192,7 @@ def test_no_entry_fetches_without_merging() -> None:
 def test_feed_upserts_and_deletes() -> None:
     from dispyre.discord.events.gateway_events import GuildCreate  # noqa: PLC0415
 
-    cache: dict[tuple[Any, ...], Any] = {}
+    cache: dict[ResolverKey, object] = {}
     resolver = Resolver(Recorder(), cache=cache)
     created = from_dict(
         GuildCreate,
@@ -225,7 +228,7 @@ def test_feed_ignores_other_events_and_cache_off() -> None:
     off = Resolver(Recorder())
     off.feed("CHANNEL_CREATE", channel)
     assert off.cache is None
-    cache: dict[tuple[Any, ...], Any] = {}
+    cache: dict[ResolverKey, object] = {}
     on = Resolver(Recorder(), cache=cache)
     on.feed("MESSAGE_CREATE", channel)
     on.feed("GUILD_MEMBER_ADD", from_dict(GuildMember, member_json()))
@@ -235,7 +238,7 @@ def test_feed_ignores_other_events_and_cache_off() -> None:
 def test_module_feed_uses_the_active_resolver() -> None:
     channel = from_dict(Channel, channel_json())
     dispyre.feed("CHANNEL_CREATE", channel)
-    cache: dict[tuple[Any, ...], Any] = {}
+    cache: dict[ResolverKey, object] = {}
     resolver = Resolver(Recorder(), cache=cache)
     dispyre.use(resolver)
     dispyre.feed("CHANNEL_CREATE", channel)
@@ -274,7 +277,7 @@ def test_message_reads_its_channel_from_the_partial() -> None:
 
 def test_member_cache_is_per_guild() -> None:
     api = Recorder(answer=member_json())
-    cache: dict[tuple[Any, ...], Any] = {}
+    cache: dict[ResolverKey, object] = {}
     resolver = Resolver(api, cache=cache)
     partial = PartialGuildMember(user=from_dict(User, user_json()))
     asyncio.run(partial.fetch(guild_id=Snowflake("1"), resolver=resolver))
@@ -333,40 +336,25 @@ def test_missing_id_message_names_the_field() -> None:
         asyncio.run(Resolver(Recorder()).resolve(PartialGuild()))
 
 
-@pytest.fixture(autouse=True)
-def _reset_active_resolver() -> Iterator[None]:
-    from dispyre.resolve import _active  # noqa: PLC0415
-
-    token = _active.set(None)
-    yield
-    _active.reset(token)
-
-
-def _missing_id() -> tuple[Any, dict[str, str], type[Exception]]:
-    return PartialGuild(), {}, ValueError
-
-
-def _unmapped() -> tuple[Any, dict[str, str], type[Exception]]:
-    return PartialIntegration(), {}, TypeError
-
-
-def _unmapped_attachment() -> tuple[Any, dict[str, str], type[Exception]]:
-    return PartialAttachment(), {}, TypeError
-
-
-def _wrong_parent() -> tuple[Any, dict[str, str], type[Exception]]:
-    return PartialRole(id=Snowflake("3")), {"channel_id": "1"}, ValueError
-
-
-def _no_parent() -> tuple[Any, dict[str, str], type[Exception]]:
-    return PartialRole(id=Snowflake("3")), {}, ValueError
-
-
 @pytest.mark.parametrize(
-    "case", [_missing_id, _unmapped, _unmapped_attachment, _wrong_parent, _no_parent]
+    ("call", "error"),
+    [
+        pytest.param(lambda r: r.resolve(PartialGuild()), ValueError, id="missing_id"),
+        pytest.param(lambda r: r.resolve(PartialIntegration()), TypeError, id="unmapped"),
+        pytest.param(lambda r: r.resolve(PartialAttachment()), TypeError, id="unmapped_attachment"),
+        pytest.param(
+            lambda r: r.resolve(PartialRole(id=Snowflake("3")), channel_id="1"),
+            ValueError,
+            id="wrong_parent",
+        ),
+        pytest.param(
+            lambda r: r.resolve(PartialRole(id=Snowflake("3"))), ValueError, id="no_parent"
+        ),
+    ],
 )
-def test_resolve_errors(case: Any) -> None:  # noqa: ANN401
-    partial, parents, error = case()
+def test_resolve_errors(
+    call: Callable[[Resolver], Coroutine[object, object, object]], error: type[Exception]
+) -> None:
     resolver = Resolver(Recorder(answer=guild_json()))
     with pytest.raises(error):
-        asyncio.run(resolver.resolve(partial, **parents))
+        asyncio.run(call(resolver))

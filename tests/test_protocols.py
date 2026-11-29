@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -16,11 +16,14 @@ from dispyre.partial import Partial
 from tests.conftest import Recorder
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Hashable, Mapping
+    from collections.abc import AsyncGenerator, Mapping
 
     from dispyre import Route
     from dispyre.discord.rest.client import RestApi
+    from dispyre.jsontypes import JsonValue, PathParams, QueryParams, Response
     from dispyre.partial import F
+    from dispyre.protocols import CacheKey
+    from dispyre.resolve import ResolverKey
 
 
 class PlainRequester:
@@ -30,12 +33,12 @@ class PlainRequester:
         self,
         route: Route,  # noqa: ARG002
         *,
-        path: Mapping[str, Any],  # noqa: ARG002
-        query: Mapping[str, Any],  # noqa: ARG002
-        body: Any = None,  # noqa: ANN401, ARG002
+        path: PathParams,  # noqa: ARG002
+        query: QueryParams,  # noqa: ARG002
+        body: JsonValue = None,  # noqa: ARG002
         files: Mapping[str, bytes] | None = None,  # noqa: ARG002
         reason: str | None = None,  # noqa: ARG002
-    ) -> Any:  # noqa: ANN401
+    ) -> Response:
         return {"id": "5"}
 
 
@@ -43,21 +46,21 @@ class PlainCache:
     """A cache that is not a `dict`, with only the three methods `Cache` asks for."""
 
     def __init__(self) -> None:
-        self.entries: dict[Hashable, Any] = {}
+        self.entries: dict[CacheKey, Response] = {}
 
-    def __setitem__(self, key: Hashable, value: Any, /) -> None:  # noqa: ANN401
+    def __setitem__(self, key: CacheKey, value: Response, /) -> None:
         self.entries[key] = value
 
-    def get(self, key: Hashable, default: Any = None, /) -> Any:  # noqa: ANN401
+    def get(self, key: CacheKey, default: None = None, /) -> Response | None:
         return self.entries.get(key, default)
 
-    def pop(self, key: Hashable, default: Any = None, /) -> Any:  # noqa: ANN401
+    def pop(self, key: CacheKey, default: None, /) -> Response | None:
         return self.entries.pop(key, default)
 
 
 class PlainLimiter:
     @asynccontextmanager
-    async def limit(self, route: Route, path: Mapping[str, Any]) -> AsyncGenerator[None]:  # noqa: ARG002
+    async def limit(self, route: Route, path: PathParams) -> AsyncGenerator[None]:  # noqa: ARG002
         yield
 
 
@@ -104,7 +107,7 @@ def test_the_concrete_resolver_is_a_partial_resolver() -> None:
 
 
 def test_bind_keeps_the_cache() -> None:
-    cache: dict[tuple[Any, ...], Any] = {}
+    cache: dict[ResolverKey, object] = {}
     resolver = dispyre.Resolver(cache=cache)
     bound = resolver.bind(Recorder())
     assert bound is not resolver
