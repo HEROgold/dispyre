@@ -10,7 +10,15 @@ import pytest
 
 from dispyre import Client, Gateway, GatewayClosed, Resolver
 from dispyre.discord.events.gateway import GatewayIntents
-from dispyre.discord.events.gateway_events import MessageDelete, Ready
+from dispyre.discord.events.gateway_events import (
+    MessageDelete,
+    Ready,
+    RequestChannelInfo,
+    RequestGuildMembers,
+    RequestSoundboardSounds,
+    UpdatePresence,
+    UpdateVoiceState,
+)
 from dispyre.discord.resources import Guild
 from dispyre.discord.resources._types import Snowflake
 from dispyre.discord.topics import GatewayOpcodes
@@ -281,6 +289,94 @@ def test_send_encodes_a_payload() -> None:
     gateway = Gateway(transport, "token", 0)
     asyncio.run(gateway.send(GatewayOpcodes.PRESENCE_UPDATE, {"status": "idle"}))
     assert transport.sent == [{"op": GatewayOpcodes.PRESENCE_UPDATE, "d": {"status": "idle"}}]
+
+
+def test_send_takes_a_raw_opcode() -> None:
+    transport = FakeTransport()
+    asyncio.run(Gateway(transport, "token", 0).send(43, {"x": 1}))
+    assert transport.sent == [{"op": 43, "d": {"x": 1}}]
+
+
+def test_each_send_helper_sends_its_opcode_and_payload() -> None:
+    transport = FakeTransport()
+    gateway = Gateway(transport, "token", 0)
+    guild = Snowflake("1")
+
+    async def main() -> None:
+        await gateway.update_presence(
+            UpdatePresence(since=None, activities=[], status="idle", afk=False)
+        )
+        await gateway.request_guild_members(RequestGuildMembers(guild_id=guild, limit=0))
+        await gateway.update_voice_state(
+            UpdateVoiceState(guild_id=guild, channel_id=None, self_mute=False, self_deaf=True)
+        )
+        await gateway.request_soundboard_sounds(RequestSoundboardSounds(guild_ids=[guild]))
+        await gateway.request_channel_info(RequestChannelInfo(guild_id=guild, fields=["status"]))
+
+    asyncio.run(main())
+    assert transport.ops() == [3, 8, 4, 31, 43]
+    assert transport.sent[0]["d"] == {
+        "since": None,
+        "activities": [],
+        "status": "idle",
+        "afk": False,
+    }
+    assert data_of(transport.sent[1])["guild_id"] == "1"
+    assert data_of(transport.sent[2])["self_deaf"] is True
+    assert transport.sent[3]["d"] == {"guild_ids": ["1"]}
+    assert transport.sent[4]["d"] == {"guild_id": "1", "fields": ["status"]}
+
+
+def test_the_111th_send_in_a_window_waits_but_heartbeats_do_not() -> None:
+    transport = FakeTransport()
+    now = [100.0]
+    waits: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        now[0] += seconds
+
+    gateway = Gateway(transport, "token", 0, sleep=sleep, clock=lambda: now[0])
+
+    async def main() -> None:
+        for _ in range(110):
+            await gateway.send(GatewayOpcodes.PRESENCE_UPDATE, None)
+        for _ in range(5):
+            await gateway.send(GatewayOpcodes.HEARTBEAT, None)
+        assert waits == []
+        now[0] += 10
+        await gateway.send(GatewayOpcodes.PRESENCE_UPDATE, None)
+
+    asyncio.run(main())
+    assert waits == [50]
+    assert len(transport.sent) == 116  # noqa: PLR2004
+
+
+def test_a_new_connection_resets_the_send_window() -> None:
+    transport = FakeTransport([frame(HELLO), frame(READY)])
+    gateway = make(transport, count=1, seen=[])
+    gateway._sent_at.extend([0.0] * 110)  # noqa: SLF001
+    gateway.clock = lambda: 0.0
+    waits: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    gateway.sleep = sleep
+    run(gateway)
+    assert waits == []
+    assert GatewayOpcodes.IDENTIFY in transport.ops()
+
+
+def test_the_presence_is_sent_in_identify() -> None:
+    transport = FakeTransport([frame(HELLO), frame(READY)])
+    gateway = make(transport, count=1, seen=[])
+    gateway.presence = UpdatePresence(since=None, activities=[], status="dnd", afk=False)
+    run(gateway)
+    identify = next(sent for sent in transport.sent if sent["op"] == GatewayOpcodes.IDENTIFY)
+    presence = data_of(identify)["presence"]
+    assert isinstance(presence, dict)
+    assert presence["status"] == "dnd"
 
 
 def test_the_client_feeds_resolvers_before_the_handlers() -> None:

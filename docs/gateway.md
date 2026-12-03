@@ -101,5 +101,21 @@ from dispyre import Gateway
 gateway = Gateway(transport, token, GatewayIntents.GUILDS, handlers=[log])
 ```
 
-`gateway.send(opcode, data)` sends your own payload, such as an `UPDATE_PRESENCE`. It
-encodes a model for you.
+`gateway.send(opcode, data)` sends your own payload. It encodes a model for you and takes a
+`GatewayOpcodes` member or a plain int.
+
+## Sending events
+
+`update_presence`, `request_guild_members`, `update_voice_state`, `request_soundboard_sounds`
+and `request_channel_info` each take that event's payload model.
+
+```python
+# not run
+from dispyre.discord.events.gateway_events import UpdatePresence
+
+await gateway.update_presence(UpdatePresence(since=None, activities=[], status="idle", afk=False))
+```
+
+Discord closes a connection that sends more than 120 frames in 60 seconds. The gateway waits
+instead once 110 frames other than heartbeats went out in the last 60 seconds, which leaves
+room for heartbeats. Pass `presence=` to `Gateway` to set the presence in IDENTIFY.
