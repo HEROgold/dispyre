@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from dispyre.discord.rest.client import RestApi
 from dispyre.discord.rest.routes import ROUTES
 from dispyre.gateway import Gateway
-from dispyre.resolve import ResolverChain, use
+from dispyre.resolve import ResolverChain, resolve, use_if_unset
 from dispyre.sharding import ShardManager
 
 if TYPE_CHECKING:
@@ -47,8 +47,10 @@ class Client:
     5. Other methods: remove the cached `GET` of the same path. A `GET` cached with query
        parameters stays, so give those caches a TTL.
 
-    Resolvers are bound to `client.rest`, so build them without an `api`. Passing any also
-    calls `dispyre.use`, so `partial.fetch()` uses them.
+    Resolvers are bound to `client.rest`, so build them without an `api`. `client.resolver`
+    chains them. When no resolver is active yet, passing any makes `client.resolver` the
+    active one, so `partial.fetch()` uses it. A later client leaves it in place: use
+    `with dispyre.use(client.resolver):` or `fetch(resolver=client.resolver)` for that one.
     """
 
     requester: Requester
@@ -58,17 +60,18 @@ class Client:
     resolvers: Sequence[PartialResolver] = ()
     tracers: Sequence[Tracer] = ()
     rest: RestApi = field(init=False)
+    resolver: ResolverChain = field(init=False)
 
     def __post_init__(self) -> None:
         """Bind the resolvers to `rest`."""
         self.rest = _Pipeline(self)
-        self._chain = ResolverChain(tuple(r.bind(self.rest) for r in self.resolvers))
+        self.resolver = ResolverChain(tuple(r.bind(self.rest) for r in self.resolvers))
         if self.resolvers:
-            use(self._chain)
+            use_if_unset(self.resolver)
 
     def feed(self, event: str, payload: object) -> None:
         """Pass a gateway event to the resolvers."""
-        self._chain.feed(event, payload)
+        self.resolver.feed(event, payload)
 
     def gateway(
         self,
@@ -114,7 +117,7 @@ class Client:
 
     async def resolve(self, partial: Partial[F], **parents: str) -> F:
         """Resolve with the first resolver that can. Raises `TypeError` if none can."""
-        return await self._chain.resolve(partial, **parents)
+        return await resolve(partial, self.resolver, **parents)
 
     async def _feed_event(self, event: str, payload: object, /) -> None:
         self.feed(event, payload)

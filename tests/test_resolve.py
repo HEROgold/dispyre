@@ -245,6 +245,18 @@ def test_module_feed_uses_the_active_resolver() -> None:
     assert (Channel, "2") in cache
 
 
+def test_use_as_a_context_manager_restores_the_previous_resolver() -> None:
+    outer = Recorder(answer=guild_json("1", "Outer"))
+    inner = Recorder(answer=guild_json("1", "Inner"))
+    partial = PartialGuild(id=Snowflake("1"))
+    dispyre.use(Resolver(outer))
+    with dispyre.use(Resolver(inner)):
+        assert asyncio.run(partial.fetch()).name == "Inner"
+    assert asyncio.run(partial.fetch()).name == "Outer"
+    with dispyre.use(None), pytest.raises(RuntimeError, match="No resolver is active"):
+        asyncio.run(partial.fetch())
+
+
 def test_role_fetch_uses_the_guild_path() -> None:
     api = Recorder(answers={"/guilds/5/roles/3": role_json()})
     role = asyncio.run(

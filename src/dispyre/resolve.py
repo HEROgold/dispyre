@@ -1,4 +1,7 @@
-"""Fetches the full model behind a partial, with an optional cache."""
+"""Resolves partials into full models and feeds gateway events to the resolvers.
+
+`resolve` and `feed` are the entry points. `Partial.fetch` and `Client` both go through them.
+"""
 
 from __future__ import annotations
 
@@ -12,17 +15,41 @@ from dispyre.sentinel import MISSING
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, MutableMapping, Sequence
+    from contextvars import Token
+    from typing import Self
 
     from _typeshed import DataclassInstance
 
     from dispyre.discord.rest.client import RestApi
-    from dispyre.partial import F, Partial, Resolution
+    from dispyre.discord.rest.route import Route
+    from dispyre.partial import F, Partial
     from dispyre.protocols import PartialResolver
 
 ResolverKey: TypeAlias = tuple[type | str, ...]
 """A cache key: the full model class, the parent ids when the id repeats across parents, the id."""
 
 _EVENT_PREFIXES = ("GUILD_", "CHANNEL_", "THREAD_")
+
+
+@dataclass(frozen=True, slots=True)
+class Resolution:
+    """Where a partial's full model comes from. `resolvers.RESOLVERS` holds these."""
+
+    full: type
+    route: Route
+    own: str
+    """The route's last path parameter."""
+    parents: tuple[str, ...]
+    """The route's other path parameters, in path order."""
+    from_partial: tuple[str, ...]
+    """Parents the partial carries as a field of the same name, such as `channel_id`."""
+    own_field: str
+    """Dotted path, such as `user.id` for a member."""
+
+    @property
+    def scoped(self) -> bool:
+        """The own id repeats across parents, so the cache key includes them."""
+        return self.own_field != "id"
 
 
 @dataclass
@@ -164,14 +191,59 @@ def merge(entry: F, partial: Partial[F]) -> F:
 _active: ContextVar[PartialResolver | None] = ContextVar("dispyre_resolver", default=None)
 
 
-def use(resolver: PartialResolver) -> None:
-    """Make `resolver` the one `partial.fetch()` uses. Call it before creating the tasks."""
-    _active.set(resolver)
+@dataclass(frozen=True)
+class Binding:
+    """What `use` returns. Leaving it as a `with` block restores the resolver before `use`."""
+
+    token: Token[PartialResolver | None]
+
+    def __enter__(self) -> Self:
+        """Return this binding."""
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        """Restore the resolver that was active before `use`."""
+        _active.reset(self.token)
+
+
+def use(resolver: PartialResolver | None) -> Binding:
+    """Make `resolver` the one `partial.fetch()` uses, or none with `None`.
+
+    Call it before creating the tasks, since each task copies the active resolver. Inside
+    `with use(resolver):` it applies until the block ends.
+    """
+    return Binding(_active.set(resolver))
 
 
 def current() -> PartialResolver | None:
     """Return the resolver `use` made active, or `None`."""
     return _active.get()
+
+
+def use_if_unset(resolver: PartialResolver) -> None:
+    """Make `resolver` active unless one already is.
+
+    `Client` calls it, so a second client doesn't replace the first one's resolver.
+    """
+    if current() is None:
+        use(resolver)
+
+
+async def resolve(
+    partial: Partial[F], resolver: PartialResolver | None = None, /, **parents: str
+) -> F:
+    """Resolve `partial` with `resolver`, or the active one when it is `None`.
+
+    Raises `RuntimeError` if neither is set.
+    """
+    chosen = resolver or _active.get()
+    if chosen is None:
+        msg = (
+            "No resolver is active. Call dispyre.use(Resolver(api)) before creating "
+            "the tasks that call fetch, or pass fetch(resolver=...)."
+        )
+        raise RuntimeError(msg)
+    return await chosen.resolve(partial, **parents)
 
 
 def feed(event: str, payload: object) -> None:

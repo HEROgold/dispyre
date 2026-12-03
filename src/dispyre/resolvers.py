@@ -23,7 +23,7 @@ from dispyre.discord.resources import (
     User,
 )
 from dispyre.discord.rest import routes
-from dispyre.partial import Resolution
+from dispyre.resolve import Resolution
 
 RESOLVERS: dict[type, tuple[Resolution, ...]] = {
     PartialChannel: (
