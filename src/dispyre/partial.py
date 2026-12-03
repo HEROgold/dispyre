@@ -14,17 +14,15 @@ if TYPE_CHECKING:
     from dispyre.protocols import PartialResolver
 
 F = TypeVar("F")
-"""The full model a partial stands for."""
 
 
 class Partial(Generic[F]):
-    """Base of the generated partial models. `F` is the full model it can be resolved to."""
+    """Base of the generated partial models. `F` is the full model."""
 
     def require_id(self, field: str = "id") -> str:
-        """Return the id held by `field` as a string.
+        """`field` may be a dotted path, such as `user.id`.
 
-        `field` is a field name or a dotted path such as `user.id`. Raises `ValueError`
-        when a step on the path is left out (`MISSING`) or null.
+        Raises `ValueError` if any step is `MISSING` or `None`.
         """
         value: object = self
         for name in field.split("."):
@@ -35,7 +33,6 @@ class Partial(Generic[F]):
         return str(value)
 
     async def _fetch(self: Partial[F], resolver: PartialResolver | None, **parents: str) -> F:
-        """Resolve this partial to its full model through `resolver` or the active one."""
         from dispyre.resolve import _active  # noqa: PLC0415
 
         active = resolver or _active.get()
@@ -53,16 +50,14 @@ class Resolution:
     """Where a partial's full model comes from."""
 
     full: type
-    """The full model class, such as `Guild`."""
     route: Route
-    """The GET route that returns the full model."""
     own: str
-    """The route's last path parameter, which takes the partial's own id."""
+    """The route's last path parameter."""
     parents: tuple[str, ...]
     """The route's other path parameters, in path order."""
     from_partial: Mapping[str, str]
-    """A parent parameter to the field on the partial that holds it, such as `channel_id`."""
+    """Parent parameter to the partial's field that holds it."""
     own_field: str
-    """The field path that holds the object's own id: `id`, or `user.id` for a member."""
+    """Dotted path, such as `user.id` for a member."""
     scoped: bool
     """The own id repeats across parents, so the cache key includes them."""

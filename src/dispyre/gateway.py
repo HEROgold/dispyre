@@ -1,15 +1,4 @@
-"""`Gateway`: the gateway protocol on top of a `GatewayTransport` you provide.
-
-It does the parts that are the same for every websocket library: the handshake, heartbeats,
-resuming a dropped session, and decoding each dispatched event into its model.
-
-```python
-gateway = Gateway(
-    transport, token, GatewayIntents.GUILDS | GatewayIntents.GUILD_MESSAGES, handlers=[on_event]
-)
-await gateway.run()
-```
-"""
+"""`Gateway`: the gateway protocol on top of a `GatewayTransport` you provide."""
 
 from __future__ import annotations
 
@@ -68,30 +57,23 @@ def _default_properties() -> IdentifyConnectionProperties:
 
 
 class _Frame(TypedDict):
-    """One gateway payload as it arrives, before its `d` is decoded into a model."""
+    """A payload before `d` is decoded. `s` and `t` come with dispatches only."""
 
     op: int
     d: JsonValue
     s: NotRequired[int | None]
-    """Sequence number, sent with dispatches only."""
     t: NotRequired[str | None]
-    """Event name, sent with dispatches only."""
 
 
 class _Reconnect(Exception):  # noqa: N818 - control flow inside `Gateway`, never leaves it
-    """Leave the read loop and connect again."""
+    """Control flow inside `Gateway`."""
 
 
 @dataclass
 class Gateway:
-    """Runs one gateway session, reconnecting and resuming until you close it.
+    """`run` reconnects and resumes until `close`, or until a fatal close code.
 
-    `run` connects, identifies, starts the heartbeat and passes each dispatched event to
-    `handlers` in order. It reconnects after a dropped connection, resuming the session when
-    Discord allows it. It stops when `close` is called, and raises `GatewayClosed` for a close
-    code that reconnecting can't fix, such as an invalid token or intents.
-
-    An exception from a handler ends `run`, so handle your own errors inside the handler.
+    An exception from a handler ends `run`.
     """
 
     transport: GatewayTransport
@@ -102,13 +84,12 @@ class Gateway:
     url: str = GATEWAY_URL
     properties: IdentifyConnectionProperties = field(default_factory=_default_properties)
     jitter: Callable[[], float] = random.random
-    """Returns a number from 0 to 1. Spreads the first heartbeat and the invalid-session wait."""
+    """Returns 0 to 1. Spreads the first heartbeat and the invalid-session wait."""
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
-    """How to wait. Replace it in tests to run without delays."""
+    """Replace in tests to run without delays."""
     session_id: str | None = field(default=None, init=False)
     resume_url: str | None = field(default=None, init=False)
     sequence: int | None = field(default=None, init=False)
-    """The last sequence number received, which a resume starts after."""
     _stopped: bool = field(default=False, init=False)
     _awaiting_ack: bool = field(default=False, init=False)
 
@@ -118,7 +99,7 @@ class Gateway:
         await self.transport.close(1000)
 
     async def run(self) -> None:
-        """Run until `close` is called. Raises `GatewayClosed` on a fatal close code."""
+        """Run until `close`. Raises `GatewayClosed` on a fatal close code."""
         self._stopped = False
         while not self._stopped:
             try:
@@ -134,11 +115,10 @@ class Gateway:
                     self._reset()
 
     async def send(self, op: GatewayOpcodes, data: object) -> None:
-        """Send one gateway payload, such as `UPDATE_PRESENCE`. Models are encoded for you."""
+        """Encode `data` if it is a model, and send it."""
         await self.transport.send(json.dumps({"op": int(op), "d": encode(data)}))
 
     async def _connection(self) -> None:
-        """One connection: handshake, then read frames until it ends."""
         resuming = self.session_id is not None and self.sequence is not None
         await self.transport.connect(self.resume_url if resuming and self.resume_url else self.url)
         self._awaiting_ack = False
@@ -169,7 +149,7 @@ class Gateway:
         )
 
     async def _heartbeat(self, interval: float) -> None:
-        """Beat every `interval` seconds. Close the connection if Discord stops answering."""
+        """Close the connection with 4000 if the previous beat got no ack."""
         await self.sleep(interval * self.jitter())
         while True:
             if self._awaiting_ack:
@@ -202,7 +182,6 @@ class Gateway:
                 raise _Reconnect
 
     async def _dispatch(self, frame: _Frame) -> None:
-        """Track the sequence and session, then pass the decoded event to every handler."""
         sequence = frame.get("s")
         if isinstance(sequence, int):
             self.sequence = sequence
@@ -217,14 +196,13 @@ class Gateway:
             await handler(name, payload)
 
     def _reset(self) -> None:
-        """Forget the session, so the next connection identifies instead of resuming."""
         self.session_id = None
         self.resume_url = None
         self.sequence = None
 
     @staticmethod
     def _payload(name: str, data: JsonValue) -> object:
-        """Decode `data` into the event's model. Unknown events and empty ones stay raw."""
+        """Unknown events and events without a payload model stay raw."""
         if name not in _KNOWN_EVENTS:
             return data
         model = RECEIVE_EVENTS[ReceiveEvent(name)].payload

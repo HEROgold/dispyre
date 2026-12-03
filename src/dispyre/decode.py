@@ -1,23 +1,12 @@
-"""Build `@model` dataclasses from JSON payloads.
+"""Build `@model` dataclasses from JSON payloads, and encode them back.
 
-`from_dict` walks `typing.get_type_hints` of the target class and builds nested
-models, lists, dicts and enums. It works with both `model` backends: plain
-dataclasses get real nested objects, and pydantic dataclasses receive values that
-are already the right type.
-
-Rules:
 - Keys the class doesn't declare are ignored, so new API fields don't break decoding.
 - A field named after a Python keyword (`global_`) reads the key without the `_`.
-- `NewType`s decode as their base type, and an `int` field accepts a numeric string,
-    because the API sends snowflakes as strings.
-- An enum field keeps the raw value when Discord sends a value the enum doesn't know.
-- For a union of models, a member with `Literal` fields (a discriminator such as a
-    component's `type`) wins when the data holds one of its values. Otherwise the first model
-    whose required fields are all present wins.
-- A field declared with `field(metadata={"key": "_errors"})` reads and writes that JSON key.
-
-`encode` goes the other way: it turns models into JSON-ready dicts, leaving out optional
-fields that are `None`.
+- An `int` field accepts a numeric string, because the API sends snowflakes as strings.
+- An enum field keeps the raw value when the enum doesn't know it.
+- In a union of models, a `Literal` field (a discriminator such as a component's `type`)
+  picks the member. Otherwise the first model whose required fields are all present wins.
+- `field(metadata={"key": "_errors"})` overrides the JSON key.
 """
 
 from __future__ import annotations
@@ -44,7 +33,7 @@ T = TypeVar("T")
 
 
 def from_dict(cls: type[T], data: Mapping[str, JsonValue]) -> T:
-    """Build `cls` from a JSON object, decoding nested values by their annotations."""
+    """Decode `data` into `cls`. Undeclared keys are ignored."""
     kwargs = {
         name: decode(hint, data[key]) for name, (key, hint) in _fields(cls).items() if key in data
     }
@@ -56,12 +45,9 @@ def decode(hint: type[T], value: Response) -> T: ...
 @overload
 def decode(hint: Hint, value: Response) -> Any: ...  # noqa: ANN401 - see the docstring
 def decode(hint: Hint, value: Response) -> object:
-    """Decode one JSON value into the type `hint` describes.
+    """Return `Any` for a union or generic, until PEP 747 `TypeForm` exists.
 
-    A class such as `Guild` returns `Guild`. A union such as `Guild | None` or a generic such as
-    `list[Guild]` returns `Any`, because Python can't yet express "the type this annotation
-    describes" (PEP 747 `TypeForm`). This is the one `Any` in the signatures: the generated
-    REST methods return `decode(A | B, data)` and rely on it matching their declared return type.
+    The generated REST methods return `decode(A | B, data)` and rely on that.
     """
     hint = _unwrap_newtype(hint)
     if value is None:
@@ -81,11 +67,7 @@ def decode(hint: Hint, value: Response) -> object:
 
 
 def encode(value: object) -> JsonValue:
-    """Turn a model (or a list or dict of them) into JSON-ready data.
-
-    Optional fields left at `None` are dropped; a required field that is `None` stays, because
-    the API reads it as an explicit null. Enums become their values.
-    """
+    """Drop optional fields left at `None`. A required `None` stays as an explicit null."""
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         keys = _fields(type(value))
         result: JsonObject = {}
@@ -122,7 +104,6 @@ def _decode_class(hint: type, value: Response) -> object:
 
 
 def _decode_union(options: tuple[Hint, ...], value: Response) -> object:
-    """Pick the union member that fits `value`, then decode with it."""
     options = tuple(
         _unwrap_newtype(option)
         for option in options
@@ -142,7 +123,6 @@ def _decode_union(options: tuple[Hint, ...], value: Response) -> object:
 
 
 def _decode_model_union(options: tuple[Hint, ...], value: Mapping[str, JsonValue]) -> object:
-    """Pick the model `value` fits: by discriminator, else by its required keys."""
     models = [
         option
         for option in options
@@ -158,7 +138,6 @@ def _decode_model_union(options: tuple[Hint, ...], value: Mapping[str, JsonValue
 
 
 def _is_missing(option: Hint) -> bool:
-    """Whether `option` is the `Missing` literal type."""
     return get_origin(option) is Literal and get_args(option) == (MISSING,)
 
 
@@ -170,7 +149,6 @@ def _unwrap_newtype(hint: Hint) -> Hint:
 
 @cache
 def _fields(cls: type[DataclassInstance]) -> dict[str, tuple[str, Hint]]:
-    """`{attribute: (json key, resolved type hint)}` for a dataclass."""
     hints = get_type_hints(cls)
     result: dict[str, tuple[str, Hint]] = {}
     for f in dataclasses.fields(cls):
@@ -181,7 +159,6 @@ def _fields(cls: type[DataclassInstance]) -> dict[str, tuple[str, Hint]]:
 
 @cache
 def _tags(cls: type[DataclassInstance]) -> dict[str, frozenset[object]]:
-    """`{json key: allowed values}` for `Literal[...]` fields, which tell union members apart."""
     return {
         key: frozenset(get_args(hint))
         for key, hint in _fields(cls).values()

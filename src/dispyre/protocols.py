@@ -1,15 +1,6 @@
-"""The seams of dispyre: what you plug in to add caching, rate limiting, resolving and a gateway.
+"""Protocols you implement to plug into `Client` and `Gateway`. No base class needed.
 
-Dispyre ships no HTTP client, cache, rate limiter or websocket. Each one is a `Protocol` here,
-so anything with the right methods works, with no base class to inherit. `Client` takes them as
-lists, in the order you want them applied:
-
-```python
-client = Client(requester, caches=[cache], rate_limiters=[per_route, global_limit])
-```
-
-`Requester` lives in `dispyre.discord.rest.route` because the generated REST client builds on
-it. It is re-exported from `dispyre`.
+`Requester` is in `dispyre.discord.rest.route`, because the generated REST client builds on it.
 """
 
 from __future__ import annotations
@@ -34,110 +25,80 @@ __all__ = [
 ]
 
 CacheKey: TypeAlias = tuple[str, tuple[tuple[str, str], ...], tuple[tuple[str, str], ...]]
-"""`(operation id, path parameters, query parameters)`, as `Client` builds it."""
+"""`(operation id, path parameters, query parameters)`."""
 
 
 @runtime_checkable
 class Cache(Protocol):
-    """Where `Client` keeps the answers of `GET` requests.
-
-    A plain `dict` is a `Cache`. So is a `cachetools.TTLCache` or any other mapping that has
-    `get`, item assignment and `pop`. The cache holds the decoded JSON of a response, keyed by
-    the route and its parameters. It never sees a request that changes data.
-    """
+    """A plain `dict` is a `Cache`. It never sees a request that changes data."""
 
     def __setitem__(self, key: CacheKey, value: Response, /) -> None:
         """Store `value` under `key`."""
         ...
 
     def get(self, key: CacheKey, default: None = None, /) -> Response | None:
-        """Return the entry for `key`, or `None` when there is none."""
+        """Return the entry, or `None`."""
         ...
 
     def pop(self, key: CacheKey, default: None, /) -> Response | None:
-        """Remove `key` and return its entry, or `None` when there is none."""
+        """Remove and return the entry, or `None`."""
         ...
 
 
 @runtime_checkable
 class RateLimiter(Protocol):
-    """Holds a request back until it may go out.
+    """`Client` enters `limit(...)` before a request and leaves it when the request ends.
 
-    `Client` enters `limit(...)` before it sends a request and leaves it when the request
-    finishes, so a limiter can wait on entry (a token bucket), count on entry and exit (a
-    concurrency cap), or do both. With several limiters, `Client` enters them in the order
-    given and leaves them in reverse.
+    That fits a wait on entry (token bucket) and a count on entry and exit (concurrency cap).
     """
 
     def limit(self, route: Route, path: PathParams) -> AbstractAsyncContextManager[object]:
-        """Return an async context manager that wraps one request to `route`.
-
-        `path` holds the filled path parameters, such as `{"channel_id": "5"}`, for limits
-        that are per channel or per guild.
-        """
+        """Return a context manager around one request. `path` allows per-channel limits."""
         ...
 
 
 @runtime_checkable
 class PartialResolver(Protocol):
-    """Turns a partial model into its full model.
-
-    `Client` asks each resolver in order and uses the first whose `can_resolve` is true.
-    `dispyre.Resolver` is one, and it fetches through the REST API.
-    """
+    """`Client` uses the first resolver whose `can_resolve` is true."""
 
     def can_resolve(self, partial: Partial[F]) -> bool:
         """Return whether this resolver handles `partial`."""
         ...
 
     def bind(self, api: RestApi) -> PartialResolver:
-        """Return a resolver that uses `api` for its requests.
-
-        `Client` calls this once with its own REST API. A resolver that needs no API returns
-        `self`.
-        """
+        """Return a resolver that uses `api`. A resolver that needs none returns `self`."""
         ...
 
     async def resolve(self, partial: Partial[F], **parents: str) -> F:
-        """Return the full model for `partial`. `parents` holds ids such as `guild_id`."""
+        """Return the full model. `parents` holds ids such as `guild_id`."""
         ...
 
     def feed(self, event: str, payload: object) -> None:
-        """Take in a gateway event, for resolvers that cache. Others do nothing."""
+        """Take in a gateway event. Resolvers without a cache do nothing."""
         ...
 
 
 @runtime_checkable
 class EventHandler(Protocol):
-    """Receives each gateway event that `Gateway` dispatches.
-
-    A plain `async def handler(event, payload)` is one. `event` is the event name such as
-    `MESSAGE_CREATE`. `payload` is the decoded model, or the raw data for an event dispyre
-    has no model for.
-    """
+    """`payload` is raw data for an event dispyre has no model for."""
 
     async def __call__(self, event: str, payload: object, /) -> None:
-        """Handle one event."""
+        """Handle one event, such as `MESSAGE_CREATE`."""
         ...
 
 
 class GatewayClosed(Exception):  # noqa: N818 - reads as the connection state, not an error type
-    """Raised by a `GatewayTransport` when the connection closes. `code` is the close code."""
+    """Raised by a `GatewayTransport` when the connection closes. `code` may be `None`."""
 
     def __init__(self, code: int | None = None) -> None:
-        """Store the close code, or `None` when the transport doesn't know it."""
+        """Store the close code."""
         super().__init__(f"gateway closed with code {code}")
         self.code = code
 
 
 @runtime_checkable
 class GatewayTransport(Protocol):
-    """A websocket connection to the gateway.
-
-    Implement it with any websocket library. `receive` returns one text frame. If the
-    connection closes, `receive` and `send` raise `GatewayClosed` with the close code, so
-    `Gateway` can tell a reconnect from a fatal code such as an invalid token.
-    """
+    """`receive` and `send` raise `GatewayClosed`, so `Gateway` can tell a fatal code apart."""
 
     async def connect(self, url: str) -> None:
         """Open the connection to `url`."""
@@ -152,10 +113,8 @@ class GatewayTransport(Protocol):
         ...
 
     async def close(self, code: int = 1000) -> None:
-        """Close the connection with `code`.
+        """Close with `code`.
 
-        A `receive` that is waiting must then raise `GatewayClosed`, because `Gateway` closes
-        the connection to wake its read loop. Closing a connection that is already closed
-        must do nothing.
+        A waiting `receive` must raise `GatewayClosed`. Closing twice is a no-op.
         """
         ...
