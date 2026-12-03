@@ -5,10 +5,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, TypeAlias, runtime_checkable
+from typing import TYPE_CHECKING, Literal, Protocol, TypeAlias, runtime_checkable
 
 if TYPE_CHECKING:
-    from contextlib import AbstractAsyncContextManager
+    from contextlib import AbstractAsyncContextManager, AbstractContextManager
 
     from dispyre.discord.rest.client import RestApi
     from dispyre.discord.rest.route import Route
@@ -22,6 +22,7 @@ __all__ = [
     "GatewayTransport",
     "PartialResolver",
     "RateLimiter",
+    "Tracer",
 ]
 
 CacheKey: TypeAlias = tuple[str, tuple[tuple[str, str], ...], tuple[tuple[str, str], ...]]
@@ -54,6 +55,23 @@ class RateLimiter(Protocol):
 
     def limit(self, route: Route, path: PathParams) -> AbstractAsyncContextManager[object]:
         """Return a context manager around one request. `path` allows per-channel limits."""
+        ...
+
+
+@runtime_checkable
+class Tracer(Protocol):
+    """Runs around each REST request and each gateway dispatch, for timing or tracing.
+
+    Dispyre enters the returned context manager before the work and leaves it after. An
+    exception from the work reaches its `__exit__`.
+    """
+
+    def trace(self, kind: Literal["rest", "dispatch"], name: str) -> AbstractContextManager[object]:
+        """Return a context manager around one unit of work.
+
+        `name` is `"GET /channels/{channel_id}"` for REST, with the path template and no ids,
+        and the event name such as `MESSAGE_CREATE` for a dispatch.
+        """
         ...
 
 

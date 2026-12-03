@@ -13,9 +13,11 @@ from dispyre.protocols import (
     GatewayTransport,
     PartialResolver,
     RateLimiter,
+    Tracer,
 )
 from dispyre.resolve import Resolver, ResolverChain, feed, use
 from dispyre.sentinel import MISSING, Missing
+from dispyre.sharding import IdentifyLimiter, ShardManager, shard_for_guild
 
 __version__ = "0.1.0"
 
@@ -31,6 +33,7 @@ __all__ = [
     "GatewayClosed",
     "GatewayIntents",
     "GatewayTransport",
+    "IdentifyLimiter",
     "Missing",
     "PartialResolver",
     "RateLimitedError",
@@ -40,6 +43,9 @@ __all__ = [
     "ResolverChain",
     "RestApi",
     "Route",
+    "ShardManager",
+    "Tracer",
     "feed",
+    "shard_for_guild",
     "use",
 ]

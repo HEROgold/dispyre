@@ -6,6 +6,9 @@ import asyncio
 import json
 import random
 import sys
+import time
+from collections import deque
+from contextlib import ExitStack
 from dataclasses import KW_ONLY, dataclass, field
 from typing import TYPE_CHECKING, NotRequired, TypedDict
 
@@ -17,7 +20,7 @@ from dispyre.discord.events.gateway_events import (
     Ready,
     Resume,
 )
-from dispyre.discord.events.registry import RECEIVE_EVENTS, ReceiveEvent
+from dispyre.discord.events.registry import RECEIVE_EVENTS, SEND_EVENTS, ReceiveEvent, SendEvent
 from dispyre.discord.topics import GatewayCloseEventCodes, GatewayOpcodes
 from dispyre.protocols import GatewayClosed
 
@@ -25,8 +28,16 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Sequence
 
     from dispyre.discord.events.gateway import GatewayIntents
+    from dispyre.discord.events.gateway_events import (
+        RequestChannelInfo,
+        RequestGuildMembers,
+        RequestSoundboardSounds,
+        UpdatePresence,
+        UpdateVoiceState,
+    )
     from dispyre.jsontypes import JsonValue
-    from dispyre.protocols import EventHandler, GatewayTransport
+    from dispyre.protocols import EventHandler, GatewayTransport, Tracer
+    from dispyre.sharding import IdentifyLimiter
 
 __all__ = ["GATEWAY_URL", "Gateway"]
 
@@ -50,6 +61,11 @@ _NEW_SESSION = frozenset(
 """Close codes after which the session can't be resumed."""
 
 _KNOWN_EVENTS = frozenset(ReceiveEvent)
+
+SEND_LIMIT = 110
+"""Sends per `SEND_WINDOW`. Discord allows 120, the rest is headroom for heartbeats."""
+SEND_WINDOW = 60.0
+"""Seconds."""
 
 
 def _default_properties() -> IdentifyConnectionProperties:
@@ -87,11 +103,22 @@ class Gateway:
     """Returns 0 to 1. Spreads the first heartbeat and the invalid-session wait."""
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
     """Replace in tests to run without delays."""
+    presence: UpdatePresence | None = None
+    """Sent in IDENTIFY."""
+    clock: Callable[[], float] = time.monotonic
+    """Times the send limit. Replace in tests."""
+    shard: tuple[int, int] | None = None
+    """`(shard_id, shard_count)`, sent in IDENTIFY."""
+    tracers: Sequence[Tracer] = ()
+    """Entered around the handlers of each dispatch."""
+    identify_limiter: IdentifyLimiter | None = None
+    """Awaited before each IDENTIFY, not before RESUME. `ShardManager` shares one."""
     session_id: str | None = field(default=None, init=False)
     resume_url: str | None = field(default=None, init=False)
     sequence: int | None = field(default=None, init=False)
     _stopped: bool = field(default=False, init=False)
     _awaiting_ack: bool = field(default=False, init=False)
+    _sent_at: deque[float] = field(default_factory=deque, init=False)
 
     async def close(self) -> None:
         """Stop `run` and close the connection."""
@@ -114,14 +141,56 @@ class Gateway:
                 if closed.code in _NEW_SESSION:
                     self._reset()
 
-    async def send(self, op: GatewayOpcodes, data: object) -> None:
-        """Encode `data` if it is a model, and send it."""
+    async def send(self, op: GatewayOpcodes | int, data: object) -> None:
+        """Encode `data` if it is a model, and send it.
+
+        Waits when 110 frames other than heartbeats went out in the last 60 seconds.
+        """
+        if op != GatewayOpcodes.HEARTBEAT:
+            await self._reserve()
         await self.transport.send(json.dumps({"op": int(op), "d": encode(data)}))
+
+    async def update_presence(self, presence: UpdatePresence) -> None:
+        """Send `UPDATE_PRESENCE`."""
+        await self._send_event(SendEvent.UPDATE_PRESENCE, presence)
+
+    async def request_guild_members(self, request: RequestGuildMembers) -> None:
+        """Send `REQUEST_GUILD_MEMBERS`."""
+        await self._send_event(SendEvent.REQUEST_GUILD_MEMBERS, request)
+
+    async def update_voice_state(self, state: UpdateVoiceState) -> None:
+        """Send `UPDATE_VOICE_STATE`."""
+        await self._send_event(SendEvent.UPDATE_VOICE_STATE, state)
+
+    async def request_soundboard_sounds(self, request: RequestSoundboardSounds) -> None:
+        """Send `REQUEST_SOUNDBOARD_SOUNDS`."""
+        await self._send_event(SendEvent.REQUEST_SOUNDBOARD_SOUNDS, request)
+
+    async def request_channel_info(self, request: RequestChannelInfo) -> None:
+        """Send `REQUEST_CHANNEL_INFO`."""
+        await self._send_event(SendEvent.REQUEST_CHANNEL_INFO, request)
+
+    async def _send_event(self, event: SendEvent, data: object) -> None:
+        op = SEND_EVENTS[event].op
+        assert op is not None  # noqa: S101 - every send event has an opcode
+        await self.send(op, data)
+
+    async def _reserve(self) -> None:
+        sent = self._sent_at
+        while True:
+            now = self.clock()
+            while sent and now - sent[0] >= SEND_WINDOW:
+                sent.popleft()
+            if len(sent) < SEND_LIMIT:
+                sent.append(now)
+                return
+            await self.sleep(sent[0] + SEND_WINDOW - now)
 
     async def _connection(self) -> None:
         resuming = self.session_id is not None and self.sequence is not None
         await self.transport.connect(self.resume_url if resuming and self.resume_url else self.url)
         self._awaiting_ack = False
+        self._sent_at.clear()
         hello = await self._receive()
         if hello["op"] != GatewayOpcodes.HELLO:
             raise _Reconnect
@@ -143,9 +212,17 @@ class Gateway:
                 Resume(token=self.token, session_id=self.session_id, seq=self.sequence),
             )
             return
+        if self.identify_limiter is not None:
+            await self.identify_limiter.wait(self.shard[0] if self.shard else 0)
         await self.send(
             GatewayOpcodes.IDENTIFY,
-            Identify(token=self.token, properties=self.properties, intents=int(self.intents)),
+            Identify(
+                token=self.token,
+                properties=self.properties,
+                shard=list(self.shard) if self.shard else None,
+                presence=self.presence,
+                intents=int(self.intents),
+            ),
         )
 
     async def _heartbeat(self, interval: float) -> None:
@@ -192,8 +269,11 @@ class Gateway:
         if isinstance(payload, Ready):
             self.session_id = payload.session_id
             self.resume_url = payload.resume_gateway_url
-        for handler in self.handlers:
-            await handler(name, payload)
+        with ExitStack() as stack:
+            for tracer in self.tracers:
+                stack.enter_context(tracer.trace("dispatch", name))
+            for handler in self.handlers:
+                await handler(name, payload)
 
     def _reset(self) -> None:
         self.session_id = None
