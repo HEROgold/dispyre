@@ -20,7 +20,7 @@ from enum import Enum, Flag
 from functools import cache
 from typing import TYPE_CHECKING, Literal, TypeVar, get_args, get_origin, get_type_hints, overload
 
-from dispyre.sentinel import MISSING
+from dispyre.sentinel import MISSING, Missing
 
 if TYPE_CHECKING:
     from typing import Any
@@ -105,9 +105,7 @@ def _decode_class(hint: type, value: Response) -> object:
 
 def _decode_union(options: tuple[Hint, ...], value: Response) -> object:
     options = tuple(
-        _unwrap_newtype(option)
-        for option in options
-        if option is not type(None) and not _is_missing(option)
+        _unwrap_newtype(option) for option in options if option not in (type(None), Missing)
     )
     if len(options) == 1:
         return decode(options[0], value)
@@ -135,10 +133,6 @@ def _decode_model_union(options: tuple[Hint, ...], value: Mapping[str, JsonValue
                 return from_dict(option, value)
     chosen = tagged or models
     return from_dict(chosen[0], value) if chosen else value
-
-
-def _is_missing(option: Hint) -> bool:
-    return get_origin(option) is Literal and get_args(option) == (MISSING,)
 
 
 def _unwrap_newtype(hint: Hint) -> Hint:

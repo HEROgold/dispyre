@@ -8,8 +8,6 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 from dispyre.sentinel import MISSING
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from dispyre.discord.rest.route import Route
     from dispyre.protocols import PartialResolver
 
@@ -33,9 +31,9 @@ class Partial(Generic[F]):
         return str(value)
 
     async def _fetch(self: Partial[F], resolver: PartialResolver | None, **parents: str) -> F:
-        from dispyre.resolve import _active  # noqa: PLC0415
+        from dispyre.resolve import current  # noqa: PLC0415
 
-        active = resolver or _active.get()
+        active = resolver or current()
         if active is None:
             msg = (
                 "No resolver is active. Call dispyre.use(Resolver(api)) before creating "
@@ -55,9 +53,12 @@ class Resolution:
     """The route's last path parameter."""
     parents: tuple[str, ...]
     """The route's other path parameters, in path order."""
-    from_partial: Mapping[str, str]
-    """Parent parameter to the partial's field that holds it."""
+    from_partial: tuple[str, ...]
+    """Parents the partial carries as a field of the same name, such as `channel_id`."""
     own_field: str
     """Dotted path, such as `user.id` for a member."""
-    scoped: bool
-    """The own id repeats across parents, so the cache key includes them."""
+
+    @property
+    def scoped(self) -> bool:
+        """The own id repeats across parents, so the cache key includes them."""
+        return self.own_field != "id"

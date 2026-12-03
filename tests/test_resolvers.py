@@ -94,7 +94,7 @@ def test_member_is_identified_through_its_user() -> None:
 def test_message_reads_its_channel_from_the_partial() -> None:
     (message,) = RESOLVERS[PartialMessage]
     assert message.parents == ("channel_id",)
-    assert message.from_partial == {"channel_id": "channel_id"}
+    assert message.from_partial == ("channel_id",)
     assert message.own_field == "id"
 
 
