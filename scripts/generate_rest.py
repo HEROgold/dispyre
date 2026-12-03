@@ -849,10 +849,7 @@ def report(
             print(f"no docs: {op.method} {op.path} ({op.id})")
     for line in schemas.problems:
         print(f"schema: {line}")
-    if registry.unresolved:
-        print(f"\n{sum(registry.unresolved.values())} unresolved types in docs-only params:")
-        for text, count in sorted(registry.unresolved.items(), key=lambda kv: -kv[1]):
-            print(f"  {count:3}x  {text}")
+    registry.report_unresolved(" in docs-only params")
 
 
 def main() -> None:

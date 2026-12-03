@@ -128,6 +128,14 @@ class Registry:
         for anchor in table.container_anchors if section else []:
             self.by_anchor.setdefault((table.page, anchor), target)
 
+    def report_unresolved(self, where: str = "") -> None:
+        """Print each type text the docs used that no class matched, most frequent first."""
+        if not self.unresolved:
+            return
+        print(f"\n{sum(self.unresolved.values())} unresolved types{where}:")
+        for text, count in sorted(self.unresolved.items(), key=lambda kv: -kv[1]):
+            print(f"  {count:3}x  {text}")
+
 
 @dataclass
 class Rule:
