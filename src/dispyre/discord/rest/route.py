@@ -75,7 +75,8 @@ class Requester(Protocol):
         """`query` has unset values removed. `body` is ready for `json.dumps`.
 
         With `files`, send `multipart/form-data` with the body in a `payload_json` part.
-        Send `reason` as the `X-Audit-Log-Reason` header.
+        Send `reason` as the `X-Audit-Log-Reason` header. For an error status, raise
+        `dispyre.ApiError.from_response(status, body)`.
         """
 
 

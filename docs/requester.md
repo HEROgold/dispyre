@@ -20,8 +20,11 @@ This requester uses only the standard library. Replace the `urllib` calls with `
 # not run
 import asyncio
 import json
+import urllib.error
 import urllib.parse
 import urllib.request
+
+from dispyre import ApiError
 
 
 class UrllibRequester:
@@ -49,17 +52,32 @@ class UrllibRequester:
 
     @staticmethod
     def _send(request):
-        with urllib.request.urlopen(request) as response:
-            raw = response.read()
+        try:
+            with urllib.request.urlopen(request) as response:
+                raw = response.read()
+        except urllib.error.HTTPError as error:
+            raw = error.read()
+            body = json.loads(raw) if raw.startswith(b"{") else raw
+            raise ApiError.from_response(error.code, body) from error
         return json.loads(raw) if raw else None
 
 
 requester = UrllibRequester(token)
 ```
 
-This one has no `files` support, no retries and no error types. Add what you need. Dispyre
-does not catch anything your requester raises, so an HTTP error reaches the caller as you
-raised it.
+This one has no `files` support and no retries. Add what you need.
+
+## Errors
+
+For an error status, raise `ApiError.from_response(status, body)`. It reads Discord's error
+object into `status`, `code` (a `JSONErrorCodes` member when dispyre knows it), `message`
+and `errors`, the nested tree of field errors. `field_errors()` flattens that tree to
+`{"embeds.0.description": [...]}`. A 429 gives a `RateLimitedError`, with `retry_after` in
+seconds and `is_global`.
+
+Dispyre doesn't catch what your requester raises, so the error reaches whoever called the
+`RestApi` method. When a successful answer doesn't fit its model, dispyre raises
+`DecodeError`, naming the innermost model that failed. All of these subclass `DiscordError`.
 
 Reading Discord's rate limit headers (`X-RateLimit-*`, `Retry-After`) also belongs here,
 because only the requester sees the response headers. A [rate limiter](rate-limiting.md)

@@ -7,6 +7,7 @@
 - In a union of models, a `Literal` field (a discriminator such as a component's `type`)
   picks the member. Otherwise the first model whose required fields are all present wins.
 - `field(metadata={"key": "_errors"})` overrides the JSON key.
+- A payload that can't build its model raises `DecodeError`.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from enum import Enum, Flag
 from functools import cache
 from typing import TYPE_CHECKING, Literal, TypeVar, get_args, get_origin, get_type_hints, overload
 
+from dispyre.errors import DecodeError
 from dispyre.sentinel import MISSING
 
 if TYPE_CHECKING:
@@ -33,11 +35,17 @@ T = TypeVar("T")
 
 
 def from_dict(cls: type[T], data: Mapping[str, JsonValue]) -> T:
-    """Decode `data` into `cls`. Undeclared keys are ignored."""
+    """Decode `data` into `cls`. Undeclared keys are ignored.
+
+    Raises `DecodeError` when a required key is missing or pydantic rejects a value.
+    """
     kwargs = {
         name: decode(hint, data[key]) for name, (key, hint) in _fields(cls).items() if key in data
     }
-    return cls(**kwargs)
+    try:
+        return cls(**kwargs)
+    except (TypeError, ValueError) as error:  # missing argument, or pydantic's ValidationError
+        raise DecodeError(cls, data) from error
 
 
 @overload
