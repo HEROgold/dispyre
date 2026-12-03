@@ -772,6 +772,17 @@ def add_partials(per_page: dict[str, list[Item]], registry: Registry) -> None:
         per_page[page] = result
 
 
+def resource_registry(*, offline: bool) -> tuple[Registry, dict[str, list[Item]]]:
+    """Build the registry and models `generate_resources.py` builds, without writing any module."""
+    registry = Registry()
+    pages = load_pages(offline=offline, only=None, depth=2)
+    per_page, models, _ = collect(pages, registry, overrides=RESOURCE_OVERRIDES)
+    for model in models:
+        build_model(model, registry)
+    add_partials(per_page, registry)
+    return registry, per_page
+
+
 def partial_names(item: Item) -> set[str]:
     """Names a partial's class line uses besides its field annotations: its full model."""
     return {item.partial_of} if isinstance(item, Model) and item.partial_of else set()

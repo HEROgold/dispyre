@@ -30,6 +30,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import keyword
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -61,6 +62,7 @@ from docgen import (
     plain,
     render_model,
     resolve_type,
+    resource_registry,
 )
 
 if TYPE_CHECKING:
@@ -74,6 +76,9 @@ PAGE_PREFIXES = ("resources/", "interactions/", "topics/", "events/", "social-la
 SCALARS = {"Snowflake", "ISO8601Timestamp"}
 RESERVED_PARAMS = {"self", "body", "files", "reason"}
 SCHEMA_PREFIX = "#/components/schemas/"
+RESOURCES_ALIAS = "resources"
+RESOURCES_IMPORT = f"from dispyre.discord import {RESOURCES_ALIAS}\n"
+NOT_MODELS = {"None", "Any", "bytes", "str"}
 MULTIPART = "multipart/form-data"
 FORM = "application/x-www-form-urlencoded"
 
@@ -571,6 +576,66 @@ def operation_from_docs(
     return operation
 
 
+# --- responses: spec schemas -> resource models ------------------------------------------------
+
+
+def wire_name(name: str) -> str:
+    """Return the JSON key behind a generated field name: `global_` reads `global`."""
+    stripped = name.removesuffix("_")
+    return stripped if stripped != name and keyword.iskeyword(stripped) else name
+
+
+def use_resource_models(
+    operations: list[Operation], schemas: Schemas, *, offline: bool
+) -> list[str]:
+    """Type each response as the resource model its docs section links, and return the misses.
+
+    The docs' first paragraph links the returned object (`Get Guild` links `[guild]`). The
+    spec's response may be nullable, a list, and a union of variants (one schema per channel
+    kind). The swap happens when every variant is a schema with every key the resource
+    model requires. Otherwise the spec's schemas stay.
+    """
+    registry, per_page = resource_registry(offline=offline)
+    required = {
+        item.name: {wire_name(f.name) for f in item.fields if not f.optional}
+        for items in per_page.values()
+        for item in items
+        if isinstance(item, Model)
+    }
+    misses: list[str] = []
+    for op in operations:
+        if op.docs is None or op.source != "openapi" or op.response in NOT_MODELS:
+            continue
+        full = op.docs.model(registry)
+        if full is None:
+            continue
+        outer, nullable = without_none(op.response)
+        is_list = outer.startswith("list[") and outer.endswith("]")
+        inner, item_nullable = without_none(outer[5:-1] if is_list else outer)
+        variants = split_union(inner)
+        if not all(v in schemas.models for v in variants):
+            misses.append(f"{op.const}: docs link {full}, spec returns {op.response}")
+            continue
+        lacking = {
+            v: sorted(required.get(full, set()) - {p.wire for p in schemas.models[v]})
+            for v in variants
+        }
+        if lacked := {v: keys for v, keys in lacking.items() if keys}:
+            detail = "; ".join(f"{v} lacks {', '.join(keys)}" for v, keys in lacked.items())
+            misses.append(f"{op.const}: docs link {full}, but {detail}")
+            continue
+        model = f"{RESOURCES_ALIAS}.{full}" + (" | None" if item_nullable else "")
+        op.response = (f"list[{model}]" if is_list else model) + (" | None" if nullable else "")
+    return misses
+
+
+def without_none(annotation: str) -> tuple[str, bool]:
+    """Return the annotation without a top-level `None` member, and whether it had one."""
+    parts = split_union(annotation)
+    rest = [p for p in parts if p != "None"]
+    return " | ".join(rest), len(rest) != len(parts)
+
+
 # --- rendering: routes and client ----------------------------------------------------------
 
 
@@ -625,8 +690,10 @@ def used_names(texts: list[str], known: set[str]) -> set[str]:
     return found & (known | SCALARS)
 
 
-def import_block(names: set[str], schema_names: set[str]) -> str:
+def import_block(names: set[str], schema_names: set[str], operations: list[Operation]) -> str:
     lines = []
+    if any(f"{RESOURCES_ALIAS}." in op.response for op in operations):
+        lines.append(RESOURCES_IMPORT)
     if scalars := sorted(names & SCALARS):
         lines.append(f"from {TYPES_MODULE} import {', '.join(scalars)}\n")
     if models := sorted(names & schema_names):
@@ -656,7 +723,7 @@ def render_routes(operations: list[Operation], schema_names: set[str]) -> str:
 
         ''')
     imports = (f"from typing import {', '.join(typing)}\n\n" if typing else "") + import_block(
-        names, schema_names
+        names, schema_names, operations
     )
     imports += f"from {PACKAGE}.route import Route\n"
     routes = "\n\n".join(render_route(op) for op in operations)
@@ -761,7 +828,7 @@ def render_client(operations: list[Operation], schema_names: set[str]) -> str:
         from {PACKAGE}.route import Requester, compact
         from dispyre.decode import decode, encode
         ''')
-    imports = import_block(names, schema_names)
+    imports = import_block(names, schema_names, operations)
     return (
         f"{header}{imports}\n"
         "if TYPE_CHECKING:\n    from collections.abc import Mapping\n\n"
@@ -797,6 +864,7 @@ def build(*, offline: bool) -> tuple[list[Operation], list[Operation], Schemas, 
     schemas = Schemas(spec["components"]["schemas"])
     operations = build_operations(spec, schemas)
     leftovers = attach_docs(operations, endpoints, schemas)
+    schemas.problems += use_resource_models(operations, schemas, offline=offline)
 
     registry = Registry()
     registry.names.update(schemas.raw)

@@ -96,3 +96,42 @@ def test_a_field_with_another_json_key_round_trips() -> None:
     errors = decode(S.InnerErrors, {"_errors": [{"code": 5, "message": "bad"}]})
     assert errors.errors[0].message == "bad"
     assert encode(errors) == {"_errors": [{"code": 5, "message": "bad"}]}
+
+
+def test_get_guild_returns_the_resource_model() -> None:
+    from dispyre.discord.resources import Guild  # noqa: PLC0415
+    from tests.test_resolve import guild_json  # noqa: PLC0415
+
+    api = Recorder(answer=guild_json("5", "Home"))
+    guild = asyncio.run(api.get_guild(Snowflake("5")))
+    assert type(guild) is Guild
+    assert guild.name == "Home"
+    assert ROUTES["get_guild"].response is Guild
+
+
+def test_list_responses_hold_resource_models() -> None:
+    from dispyre.discord.resources import GuildMember  # noqa: PLC0415
+
+    member: JsonObject = {
+        "user": {
+            "id": "3",
+            "username": "a",
+            "discriminator": "0",
+            "global_name": None,
+            "avatar": None,
+        },
+        "roles": [],
+        "joined_at": "2024-01-01T00:00:00+00:00",
+        "deaf": False,
+        "mute": False,
+        "flags": 0,
+    }
+    api = Recorder(answer=[member])
+    members = asyncio.run(api.list_guild_members(Snowflake("5")))
+    assert [type(m) for m in members] == [GuildMember]
+
+
+def test_variant_union_maps_to_one_resource_model() -> None:
+    from dispyre.discord.resources import Channel  # noqa: PLC0415
+
+    assert ROUTES["get_channel"].response is Channel

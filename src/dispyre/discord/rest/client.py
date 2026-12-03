@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from dispyre.decode import decode, encode
+from dispyre.discord import resources
 from dispyre.discord.resources._types import ISO8601Timestamp, Snowflake
 from dispyre.discord.rest import routes
 from dispyre.discord.rest.route import Requester, compact
@@ -22,8 +23,6 @@ from dispyre.discord.rest.schemas import (
     ApplicationFormPartial,
     ApplicationIncomingWebhookResponse,
     ApplicationRoleConnectionsMetadataItemRequest,
-    ApplicationRoleConnectionsMetadataItemResponse,
-    ApplicationUserRoleConnectionResponse,
     AuditLogActionTypes,
     AuthorType,
     BanUserFromGuildRequest,
@@ -32,11 +31,8 @@ from dispyre.discord.rest.schemas import (
     BulkBanUsersRequest,
     BulkBanUsersResponse,
     BulkLobbyMemberRequest,
-    ChannelFollowerResponse,
     ChannelFollowerWebhookResponse,
     CommandPermissionsResponse,
-    ConnectedAccountResponse,
-    CreatedThreadResponse,
     CreateEntitlementRequestData,
     CreateForumThreadRequest,
     CreateGroupDMInviteRequest,
@@ -49,53 +45,30 @@ from dispyre.discord.rest.schemas import (
     CreateTextThreadWithoutMessageRequest,
     DefaultKeywordListUpsertRequest,
     DefaultKeywordListUpsertRequestPartial,
-    DefaultKeywordRuleResponse,
     DeleteApplicationIdentityRequest,
-    DiscordIntegrationResponse,
     EmbeddedActivityInstance,
-    EmojiResponse,
     EntitlementResponse,
-    ExternalConnectionIntegrationResponse,
     ExternalScheduledEventCreateRequest,
     ExternalScheduledEventPatchRequestPartial,
-    ExternalScheduledEventResponse,
-    FriendInviteResponse,
     GatewayBotResponse,
     GatewayResponse,
     GithubWebhook,
-    GroupDMInviteResponse,
-    GuildAuditLogResponse,
-    GuildBanResponse,
-    GuildChannelResponse,
     GuildHomeSettingsResponse,
     GuildIncidentActionsRequest,
-    GuildIncidentsDataResponse,
     GuildIncomingWebhookResponse,
-    GuildInviteResponse,
     GuildJoinRequestApplicationStatus,
     GuildJoinRequestResponse,
     GuildJoinRequestsListResponse,
-    GuildMemberResponse,
-    GuildOnboardingResponse,
     GuildPatchRequestPartial,
-    GuildPreviewResponse,
     GuildPruneResponse,
-    GuildResponse,
-    GuildRoleResponse,
     GuildScheduledEventExceptionCreateRequest,
     GuildScheduledEventExceptionPatchRequestPartial,
     GuildScheduledEventExceptionResponse,
     GuildSearchResponse,
-    GuildStickerResponse,
-    GuildSubscriptionIntegrationResponse,
-    GuildTemplateResponse,
-    GuildWelcomeScreenResponse,
-    GuildWithCountsResponse,
     HasOption,
     IncomingWebhookRequestPartial,
     IncomingWebhookUpdateRequestPartial,
     InteractionCallbackResponse,
-    KeywordRuleResponse,
     KeywordUpsertRequest,
     KeywordUpsertRequestPartial,
     LaunchActivityInteractionCallbackRequest,
@@ -105,13 +78,11 @@ from dispyre.discord.rest.schemas import (
     LobbyMemberResponse,
     LobbyMessageResponse,
     LobbyResponse,
-    MentionSpamRuleResponse,
     MentionSpamUpsertRequest,
     MentionSpamUpsertRequestPartial,
     MessageCreateRequest,
     MessageEditRequestPartial,
     MessageResponse,
-    MLSpamRuleResponse,
     MLSpamUpsertRequest,
     MLSpamUpsertRequestPartial,
     ModalInteractionCallbackRequest,
@@ -142,19 +113,13 @@ from dispyre.discord.rest.schemas import (
     SortingOrder,
     SoundboardCreateRequest,
     SoundboardPatchRequestPartial,
-    SoundboardSoundResponse,
     SoundboardSoundSendRequest,
     StageInstanceResponse,
     StageScheduledEventCreateRequest,
     StageScheduledEventPatchRequestPartial,
-    StageScheduledEventResponse,
-    StandardStickerResponse,
     StickerPackCollectionResponse,
-    StickerPackResponse,
-    SubscriptionResponse,
     TargetUsersJobStatusResponse,
     ThreadMemberResponse,
-    ThreadResponse,
     ThreadSearchResponse,
     ThreadSearchTagSetting,
     ThreadSortingMode,
@@ -173,22 +138,13 @@ from dispyre.discord.rest.schemas import (
     UpdateSelfVoiceStateRequestPartial,
     UpdateThreadRequestPartial,
     UpdateVoiceStateRequestPartial,
-    UserGuildOnboardingResponse,
-    UserPIIResponse,
-    UserProfileRuleResponse,
     UserProfileUpsertRequest,
     UserProfileUpsertRequestPartial,
-    UserResponse,
     VanityURLResponse,
-    VoiceRegionResponse,
     VoiceScheduledEventCreateRequest,
     VoiceScheduledEventPatchRequestPartial,
-    VoiceScheduledEventResponse,
-    VoiceStateResponse,
     WelcomeScreenPatchRequestPartial,
     WidgetImageStyles,
-    WidgetResponse,
-    WidgetSettingsResponse,
 )
 
 if TYPE_CHECKING:
@@ -200,7 +156,7 @@ __all__ = ["RestApi"]
 class RestApi(Requester):
     """Every endpoint as a method. Subclass it and implement `request`."""
 
-    async def get_my_application(self) -> PrivateApplicationResponse:
+    async def get_my_application(self) -> resources.Application:
         """Get Current Application.
 
         Returns the application object associated with the requesting bot user.
@@ -213,11 +169,9 @@ class RestApi(Requester):
             path={},
             query=compact({}),
         )
-        return decode(PrivateApplicationResponse, data)
+        return decode(resources.Application, data)
 
-    async def update_my_application(
-        self, *, body: ApplicationFormPartial
-    ) -> PrivateApplicationResponse:
+    async def update_my_application(self, *, body: ApplicationFormPartial) -> resources.Application:
         """Edit Current Application.
 
         Edit properties of the app associated with the requesting bot user. Only properties that are
@@ -232,7 +186,7 @@ class RestApi(Requester):
             query=compact({}),
             body=encode(body),
         )
-        return decode(PrivateApplicationResponse, data)
+        return decode(resources.Application, data)
 
     async def get_application(self, application_id: Snowflake) -> PrivateApplicationResponse:
         """Get application.
@@ -371,7 +325,7 @@ class RestApi(Requester):
 
     async def bulk_set_application_commands(
         self, application_id: Snowflake, *, body: list[ApplicationCommandUpdateRequest] | None
-    ) -> list[ApplicationCommandResponse] | None:
+    ) -> list[resources.ApplicationCommand] | None:
         """Bulk Overwrite Global Application Commands.
 
         Takes a list of application commands, overwriting the existing global command list for this
@@ -387,7 +341,7 @@ class RestApi(Requester):
             query=compact({}),
             body=encode(body),
         )
-        return decode(list[ApplicationCommandResponse] | None, data)
+        return decode(list[resources.ApplicationCommand] | None, data)
 
     async def delete_application_command(
         self, application_id: Snowflake, command_id: Snowflake
@@ -407,7 +361,7 @@ class RestApi(Requester):
 
     async def get_application_command(
         self, application_id: Snowflake, command_id: Snowflake
-    ) -> ApplicationCommandResponse:
+    ) -> resources.ApplicationCommand:
         """Get Global Application Command.
 
         Fetch a global command for your application. Returns an application command object.
@@ -420,7 +374,7 @@ class RestApi(Requester):
             path={"application_id": application_id, "command_id": command_id},
             query=compact({}),
         )
-        return decode(ApplicationCommandResponse, data)
+        return decode(resources.ApplicationCommand, data)
 
     async def update_application_command(
         self,
@@ -463,7 +417,7 @@ class RestApi(Requester):
 
     async def create_application_emoji(
         self, application_id: Snowflake, *, body: dict[str, Any]
-    ) -> EmojiResponse:
+    ) -> resources.Emoji:
         """Create Application Emoji.
 
         Create a new emoji for the application. Returns the new emoji object on success.
@@ -477,7 +431,7 @@ class RestApi(Requester):
             query=compact({}),
             body=encode(body),
         )
-        return decode(EmojiResponse, data)
+        return decode(resources.Emoji, data)
 
     async def delete_application_emoji(
         self, application_id: Snowflake, emoji_id: Snowflake
@@ -497,7 +451,7 @@ class RestApi(Requester):
 
     async def get_application_emoji(
         self, application_id: Snowflake, emoji_id: Snowflake
-    ) -> EmojiResponse:
+    ) -> resources.Emoji:
         """Get Application Emoji.
 
         Returns an emoji object for the given application and emoji IDs. Includes the user field.
@@ -510,11 +464,11 @@ class RestApi(Requester):
             path={"application_id": application_id, "emoji_id": emoji_id},
             query=compact({}),
         )
-        return decode(EmojiResponse, data)
+        return decode(resources.Emoji, data)
 
     async def update_application_emoji(
         self, application_id: Snowflake, emoji_id: Snowflake, *, body: dict[str, Any]
-    ) -> EmojiResponse:
+    ) -> resources.Emoji:
         """Modify Application Emoji.
 
         Modify the given emoji. Returns the updated emoji object on success.
@@ -528,7 +482,7 @@ class RestApi(Requester):
             query=compact({}),
             body=encode(body),
         )
-        return decode(EmojiResponse, data)
+        return decode(resources.Emoji, data)
 
     async def get_entitlements(
         self,
@@ -691,7 +645,7 @@ class RestApi(Requester):
         guild_id: Snowflake,
         *,
         body: list[ApplicationCommandUpdateRequest] | None,
-    ) -> list[ApplicationCommandResponse] | None:
+    ) -> list[resources.ApplicationCommand] | None:
         """Bulk Overwrite Guild Application Commands.
 
         Takes a list of application commands, overwriting the existing command list for this
@@ -706,11 +660,11 @@ class RestApi(Requester):
             query=compact({}),
             body=encode(body),
         )
-        return decode(list[ApplicationCommandResponse] | None, data)
+        return decode(list[resources.ApplicationCommand] | None, data)
 
     async def list_guild_application_command_permissions(
         self, application_id: Snowflake, guild_id: Snowflake
-    ) -> list[CommandPermissionsResponse]:
+    ) -> list[resources.GuildApplicationCommandPermissions]:
         """Get Guild Application Command Permissions.
 
         Fetches permissions for all commands for your application in a guild. Returns an array of
@@ -724,7 +678,7 @@ class RestApi(Requester):
             path={"application_id": application_id, "guild_id": guild_id},
             query=compact({}),
         )
-        return decode(list[CommandPermissionsResponse], data)
+        return decode(list[resources.GuildApplicationCommandPermissions], data)
 
     async def batch_edit_application_command_permissions(
         self, application_id: Snowflake, guild_id: Snowflake
@@ -758,7 +712,7 @@ class RestApi(Requester):
 
     async def get_guild_application_command(
         self, application_id: Snowflake, guild_id: Snowflake, command_id: Snowflake
-    ) -> ApplicationCommandResponse:
+    ) -> resources.ApplicationCommand:
         """Get Guild Application Command.
 
         Fetch a guild command for your application. Returns an application command object.
@@ -771,7 +725,7 @@ class RestApi(Requester):
             path={"application_id": application_id, "guild_id": guild_id, "command_id": command_id},
             query=compact({}),
         )
-        return decode(ApplicationCommandResponse, data)
+        return decode(resources.ApplicationCommand, data)
 
     async def update_guild_application_command(
         self,
@@ -796,7 +750,7 @@ class RestApi(Requester):
 
     async def get_guild_application_command_permissions(
         self, application_id: Snowflake, guild_id: Snowflake, command_id: Snowflake
-    ) -> CommandPermissionsResponse:
+    ) -> resources.GuildApplicationCommandPermissions:
         """Get Application Command Permissions.
 
         Fetches permissions for a specific command for your application in a guild. Returns a guild
@@ -810,7 +764,7 @@ class RestApi(Requester):
             path={"application_id": application_id, "guild_id": guild_id, "command_id": command_id},
             query=compact({}),
         )
-        return decode(CommandPermissionsResponse, data)
+        return decode(resources.GuildApplicationCommandPermissions, data)
 
     async def set_guild_application_command_permissions(
         self,
@@ -835,7 +789,7 @@ class RestApi(Requester):
 
     async def get_application_role_connections_metadata(
         self, application_id: Snowflake
-    ) -> list[ApplicationRoleConnectionsMetadataItemResponse] | None:
+    ) -> list[resources.ApplicationRoleConnectionMetadata] | None:
         """Get Application Role Connection Metadata Records.
 
         Returns a list of application role connection metadata objects for the given application.
@@ -848,14 +802,14 @@ class RestApi(Requester):
             path={"application_id": application_id},
             query=compact({}),
         )
-        return decode(list[ApplicationRoleConnectionsMetadataItemResponse] | None, data)
+        return decode(list[resources.ApplicationRoleConnectionMetadata] | None, data)
 
     async def update_application_role_connections_metadata(
         self,
         application_id: Snowflake,
         *,
         body: list[ApplicationRoleConnectionsMetadataItemRequest] | None,
-    ) -> list[ApplicationRoleConnectionsMetadataItemResponse] | None:
+    ) -> list[resources.ApplicationRoleConnectionMetadata] | None:
         """Update Application Role Connection Metadata Records.
 
         Updates and returns a list of application role connection metadata objects for the given
@@ -870,7 +824,7 @@ class RestApi(Requester):
             query=compact({}),
             body=encode(body),
         )
-        return decode(list[ApplicationRoleConnectionsMetadataItemResponse] | None, data)
+        return decode(list[resources.ApplicationRoleConnectionMetadata] | None, data)
 
     async def list_skus(self, application_id: Snowflake) -> Any:
         """List SKUs.
@@ -936,9 +890,7 @@ class RestApi(Requester):
 
     async def delete_channel(
         self, channel_id: Snowflake, *, reason: str | None = None
-    ) -> (
-        GuildChannelResponse | PrivateChannelResponse | PrivateGroupChannelResponse | ThreadResponse
-    ):
+    ) -> resources.Channel:
         """Delete/Close Channel.
 
         Delete a channel, or close a private message. Requires the MANAGE_CHANNELS permission for
@@ -956,19 +908,9 @@ class RestApi(Requester):
             query=compact({}),
             reason=reason,
         )
-        return decode(
-            GuildChannelResponse
-            | PrivateChannelResponse
-            | PrivateGroupChannelResponse
-            | ThreadResponse,
-            data,
-        )
+        return decode(resources.Channel, data)
 
-    async def get_channel(
-        self, channel_id: Snowflake
-    ) -> (
-        GuildChannelResponse | PrivateChannelResponse | PrivateGroupChannelResponse | ThreadResponse
-    ):
+    async def get_channel(self, channel_id: Snowflake) -> resources.Channel:
         """Get Channel.
 
         Get a channel by ID. Returns a channel object.  If the channel is a thread, a thread member
@@ -982,13 +924,7 @@ class RestApi(Requester):
             path={"channel_id": channel_id},
             query=compact({}),
         )
-        return decode(
-            GuildChannelResponse
-            | PrivateChannelResponse
-            | PrivateGroupChannelResponse
-            | ThreadResponse,
-            data,
-        )
+        return decode(resources.Channel, data)
 
     async def update_channel(
         self,
@@ -999,9 +935,7 @@ class RestApi(Requester):
         | UpdateGuildChannelRequestPartial
         | UpdateThreadRequestPartial,
         reason: str | None = None,
-    ) -> (
-        GuildChannelResponse | PrivateChannelResponse | PrivateGroupChannelResponse | ThreadResponse
-    ):
+    ) -> resources.Channel:
         """Modify Channel.
 
         Update a channel's settings. Returns a channel on success, and a 400 BAD REQUEST on invalid
@@ -1017,17 +951,11 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(
-            GuildChannelResponse
-            | PrivateChannelResponse
-            | PrivateGroupChannelResponse
-            | ThreadResponse,
-            data,
-        )
+        return decode(resources.Channel, data)
 
     async def follow_channel(
         self, channel_id: Snowflake, *, body: dict[str, Any], reason: str | None = None
-    ) -> ChannelFollowerResponse:
+    ) -> resources.FollowedChannel:
         """Follow Announcement Channel.
 
         Follow an Announcement Channel to send messages to a target channel. Requires the
@@ -1044,11 +972,11 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(ChannelFollowerResponse, data)
+        return decode(resources.FollowedChannel, data)
 
     async def list_channel_invites(
         self, channel_id: Snowflake
-    ) -> list[FriendInviteResponse | GroupDMInviteResponse | GuildInviteResponse | None] | None:
+    ) -> list[resources.Invite | None] | None:
         """Get Channel Invites.
 
         Returns a list of invite objects (with invite metadata) for the channel. Only usable for
@@ -1062,10 +990,7 @@ class RestApi(Requester):
             path={"channel_id": channel_id},
             query=compact({}),
         )
-        return decode(
-            list[FriendInviteResponse | GroupDMInviteResponse | GuildInviteResponse | None] | None,
-            data,
-        )
+        return decode(list[resources.Invite | None] | None, data)
 
     async def create_channel_invite(
         self,
@@ -1074,7 +999,7 @@ class RestApi(Requester):
         body: CreateGroupDMInviteRequest | CreateGuildInviteRequest,
         files: Mapping[str, bytes] | None = None,
         reason: str | None = None,
-    ) -> FriendInviteResponse | GroupDMInviteResponse | GuildInviteResponse | None:
+    ) -> resources.Invite | None:
         """Create Channel Invite.
 
         Create a new invite object for the channel. Only usable for guild channels. Requires the
@@ -1093,9 +1018,7 @@ class RestApi(Requester):
             files=files,
             reason=reason,
         )
-        return decode(
-            FriendInviteResponse | GroupDMInviteResponse | GuildInviteResponse | None, data
-        )
+        return decode(resources.Invite | None, data)
 
     async def list_messages(
         self,
@@ -1105,7 +1028,7 @@ class RestApi(Requester):
         before: Snowflake | None = None,
         after: Snowflake | None = None,
         limit: int | None = None,
-    ) -> list[MessageResponse] | None:
+    ) -> list[resources.Message] | None:
         """Get Channel Messages.
 
         Retrieves the messages in a channel. Returns an array of message objects from newest to
@@ -1126,7 +1049,7 @@ class RestApi(Requester):
             path={"channel_id": channel_id},
             query=compact({"around": around, "before": before, "after": after, "limit": limit}),
         )
-        return decode(list[MessageResponse] | None, data)
+        return decode(list[resources.Message] | None, data)
 
     async def create_message(
         self,
@@ -1249,7 +1172,7 @@ class RestApi(Requester):
             query=compact({}),
         )
 
-    async def get_message(self, channel_id: Snowflake, message_id: Snowflake) -> MessageResponse:
+    async def get_message(self, channel_id: Snowflake, message_id: Snowflake) -> resources.Message:
         """Get Channel Message.
 
         Retrieves a specific message in the channel. Returns a message object on success.
@@ -1262,7 +1185,7 @@ class RestApi(Requester):
             path={"channel_id": channel_id, "message_id": message_id},
             query=compact({}),
         )
-        return decode(MessageResponse, data)
+        return decode(resources.Message, data)
 
     async def update_message(
         self,
@@ -1358,7 +1281,7 @@ class RestApi(Requester):
         after: Snowflake | None = None,
         limit: int | None = None,
         type: ReactionTypes | None = None,
-    ) -> list[UserResponse]:
+    ) -> list[resources.User]:
         """Get Reactions.
 
         Get a list of users that reacted with this emoji. Returns an array of user objects on
@@ -1380,7 +1303,7 @@ class RestApi(Requester):
             path={"channel_id": channel_id, "message_id": message_id, "emoji_name": emoji_name},
             query=compact({"after": after, "limit": limit, "type": type}),
         )
-        return decode(list[UserResponse], data)
+        return decode(list[resources.User], data)
 
     async def delete_my_message_reaction(
         self, channel_id: Snowflake, message_id: Snowflake, emoji_name: str
@@ -1455,7 +1378,7 @@ class RestApi(Requester):
         *,
         body: CreateTextThreadWithMessageRequest,
         reason: str | None = None,
-    ) -> ThreadResponse:
+    ) -> resources.Channel:
         """Start Thread from Message.
 
         Creates a new thread from an existing message. Returns a channel on success, and a 400 BAD
@@ -1471,7 +1394,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(ThreadResponse, data)
+        return decode(resources.Channel, data)
 
     async def get_channel_member_permissions(
         self, channel_id: Snowflake, user_id: Snowflake, *, implicit: bool | None = None
@@ -1569,7 +1492,7 @@ class RestApi(Requester):
             reason=reason,
         )
 
-    async def deprecated_list_pins(self, channel_id: Snowflake) -> list[MessageResponse] | None:
+    async def deprecated_list_pins(self, channel_id: Snowflake) -> list[resources.Message] | None:
         """Get Pinned Messages (deprecated).
 
         Gets the first 50 pinned messages in a channel, returning an array of message objects on
@@ -1583,7 +1506,7 @@ class RestApi(Requester):
             path={"channel_id": channel_id},
             query=compact({}),
         )
-        return decode(list[MessageResponse] | None, data)
+        return decode(list[resources.Message] | None, data)
 
     async def deprecated_delete_pin(self, channel_id: Snowflake, message_id: Snowflake) -> None:
         """Unpin Message (deprecated).
@@ -1780,7 +1703,7 @@ class RestApi(Requester):
 
     async def get_thread_member(
         self, channel_id: Snowflake, user_id: Snowflake, *, with_member: bool | None = None
-    ) -> ThreadMemberResponse:
+    ) -> resources.ThreadMember:
         """Get Thread Member.
 
         Returns a thread member object for the specified user if they are a member of the thread,
@@ -1798,7 +1721,7 @@ class RestApi(Requester):
             path={"channel_id": channel_id, "user_id": user_id},
             query=compact({"with_member": with_member}),
         )
-        return decode(ThreadMemberResponse, data)
+        return decode(resources.ThreadMember, data)
 
     async def add_thread_member(self, channel_id: Snowflake, user_id: Snowflake) -> None:
         """Add Thread Member.
@@ -1824,7 +1747,7 @@ class RestApi(Requester):
         body: CreateForumThreadRequest | CreateTextThreadWithoutMessageRequest,
         files: Mapping[str, bytes] | None = None,
         reason: str | None = None,
-    ) -> CreatedThreadResponse:
+    ) -> resources.Channel:
         """Start Thread in Forum or Media Channel.
 
         Creates a new thread in a forum or a media channel, and sends a message within the created
@@ -1842,7 +1765,7 @@ class RestApi(Requester):
             files=files,
             reason=reason,
         )
-        return decode(CreatedThreadResponse, data)
+        return decode(resources.Channel, data)
 
     async def list_private_archived_threads(
         self,
@@ -2005,16 +1928,7 @@ class RestApi(Requester):
             reason=reason,
         )
 
-    async def list_channel_webhooks(
-        self, channel_id: Snowflake
-    ) -> (
-        list[
-            ApplicationIncomingWebhookResponse
-            | ChannelFollowerWebhookResponse
-            | GuildIncomingWebhookResponse
-        ]
-        | None
-    ):
+    async def list_channel_webhooks(self, channel_id: Snowflake) -> list[resources.Webhook] | None:
         """Get Channel Webhooks.
 
         Returns a list of channel webhook objects. Requires the MANAGE_WEBHOOKS permission.
@@ -2027,19 +1941,11 @@ class RestApi(Requester):
             path={"channel_id": channel_id},
             query=compact({}),
         )
-        return decode(
-            list[
-                ApplicationIncomingWebhookResponse
-                | ChannelFollowerWebhookResponse
-                | GuildIncomingWebhookResponse
-            ]
-            | None,
-            data,
-        )
+        return decode(list[resources.Webhook] | None, data)
 
     async def create_webhook(
         self, channel_id: Snowflake, *, body: dict[str, Any], reason: str | None = None
-    ) -> GuildIncomingWebhookResponse:
+    ) -> resources.Webhook:
         """Create Webhook.
 
         Creates a new webhook and returns a webhook object on success. Requires the MANAGE_WEBHOOKS
@@ -2055,7 +1961,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(GuildIncomingWebhookResponse, data)
+        return decode(resources.Webhook, data)
 
     async def get_gateway(self) -> GatewayResponse:
         """Get Gateway.
@@ -2083,7 +1989,7 @@ class RestApi(Requester):
         )
         return decode(GatewayBotResponse, data)
 
-    async def get_guild_template(self, code: str) -> GuildTemplateResponse:
+    async def get_guild_template(self, code: str) -> resources.GuildTemplate:
         """Get Guild Template.
 
         Returns a guild template object for the given code.
@@ -2096,11 +2002,11 @@ class RestApi(Requester):
             path={"code": code},
             query=compact({}),
         )
-        return decode(GuildTemplateResponse, data)
+        return decode(resources.GuildTemplate, data)
 
     async def get_guild(
         self, guild_id: Snowflake, *, with_counts: bool | None = None
-    ) -> GuildWithCountsResponse:
+    ) -> resources.Guild:
         """Get Guild.
 
         Returns the guild object for the given id. If with_counts is set to true, this endpoint will
@@ -2119,11 +2025,11 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({"with_counts": with_counts}),
         )
-        return decode(GuildWithCountsResponse, data)
+        return decode(resources.Guild, data)
 
     async def update_guild(
         self, guild_id: Snowflake, *, body: GuildPatchRequestPartial, reason: str | None = None
-    ) -> GuildResponse:
+    ) -> resources.Guild:
         """Modify Guild.
 
         Modify a guild's settings. Requires the MANAGE_GUILD permission. Returns the updated guild
@@ -2139,7 +2045,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(GuildResponse, data)
+        return decode(resources.Guild, data)
 
     async def list_guild_audit_log_entries(
         self,
@@ -2151,7 +2057,7 @@ class RestApi(Requester):
         before: Snowflake | None = None,
         after: Snowflake | None = None,
         limit: int | None = None,
-    ) -> GuildAuditLogResponse:
+    ) -> resources.AuditLog:
         """Get Guild Audit Log.
 
         Returns an audit log object for the guild. Requires the VIEW_AUDIT_LOG permission.
@@ -2181,21 +2087,11 @@ class RestApi(Requester):
                 }
             ),
         )
-        return decode(GuildAuditLogResponse, data)
+        return decode(resources.AuditLog, data)
 
     async def list_auto_moderation_rules(
         self, guild_id: Snowflake
-    ) -> (
-        list[
-            DefaultKeywordRuleResponse
-            | KeywordRuleResponse
-            | MLSpamRuleResponse
-            | MentionSpamRuleResponse
-            | UserProfileRuleResponse
-            | None
-        ]
-        | None
-    ):
+    ) -> list[resources.AutoModerationRule | None] | None:
         """List Auto Moderation Rules for Guild.
 
         Get a list of all rules currently configured for the guild. Returns a list of auto
@@ -2209,18 +2105,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(
-            list[
-                DefaultKeywordRuleResponse
-                | KeywordRuleResponse
-                | MLSpamRuleResponse
-                | MentionSpamRuleResponse
-                | UserProfileRuleResponse
-                | None
-            ]
-            | None,
-            data,
-        )
+        return decode(list[resources.AutoModerationRule | None] | None, data)
 
     async def create_auto_moderation_rule(
         self,
@@ -2232,13 +2117,7 @@ class RestApi(Requester):
         | MentionSpamUpsertRequest
         | UserProfileUpsertRequest,
         reason: str | None = None,
-    ) -> (
-        DefaultKeywordRuleResponse
-        | KeywordRuleResponse
-        | MLSpamRuleResponse
-        | MentionSpamRuleResponse
-        | UserProfileRuleResponse
-    ):
+    ) -> resources.AutoModerationRule:
         """Create Auto Moderation Rule.
 
         Create a new rule. Returns an auto moderation rule on success. Fires an Auto Moderation Rule
@@ -2254,14 +2133,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(
-            DefaultKeywordRuleResponse
-            | KeywordRuleResponse
-            | MLSpamRuleResponse
-            | MentionSpamRuleResponse
-            | UserProfileRuleResponse,
-            data,
-        )
+        return decode(resources.AutoModerationRule, data)
 
     async def delete_auto_moderation_rule(
         self, guild_id: Snowflake, rule_id: Snowflake, *, reason: str | None = None
@@ -2282,13 +2154,7 @@ class RestApi(Requester):
 
     async def get_auto_moderation_rule(
         self, guild_id: Snowflake, rule_id: Snowflake
-    ) -> (
-        DefaultKeywordRuleResponse
-        | KeywordRuleResponse
-        | MLSpamRuleResponse
-        | MentionSpamRuleResponse
-        | UserProfileRuleResponse
-    ):
+    ) -> resources.AutoModerationRule:
         """Get Auto Moderation Rule.
 
         Get a single rule. Returns an auto moderation rule object.
@@ -2301,14 +2167,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id, "rule_id": rule_id},
             query=compact({}),
         )
-        return decode(
-            DefaultKeywordRuleResponse
-            | KeywordRuleResponse
-            | MLSpamRuleResponse
-            | MentionSpamRuleResponse
-            | UserProfileRuleResponse,
-            data,
-        )
+        return decode(resources.AutoModerationRule, data)
 
     async def update_auto_moderation_rule(
         self,
@@ -2321,13 +2180,7 @@ class RestApi(Requester):
         | MentionSpamUpsertRequestPartial
         | UserProfileUpsertRequestPartial,
         reason: str | None = None,
-    ) -> (
-        DefaultKeywordRuleResponse
-        | KeywordRuleResponse
-        | MLSpamRuleResponse
-        | MentionSpamRuleResponse
-        | UserProfileRuleResponse
-    ):
+    ) -> resources.AutoModerationRule:
         """Modify Auto Moderation Rule.
 
         Modify an existing rule. Returns an auto moderation rule on success. Fires an Auto
@@ -2343,14 +2196,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(
-            DefaultKeywordRuleResponse
-            | KeywordRuleResponse
-            | MLSpamRuleResponse
-            | MentionSpamRuleResponse
-            | UserProfileRuleResponse,
-            data,
-        )
+        return decode(resources.AutoModerationRule, data)
 
     async def list_guild_bans(
         self,
@@ -2359,7 +2205,7 @@ class RestApi(Requester):
         limit: int | None = None,
         before: Snowflake | None = None,
         after: Snowflake | None = None,
-    ) -> list[GuildBanResponse] | None:
+    ) -> list[resources.Ban] | None:
         """Get Guild Bans.
 
         Returns a list of ban objects for the users banned from this guild. Requires the BAN_MEMBERS
@@ -2377,7 +2223,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({"limit": limit, "before": before, "after": after}),
         )
-        return decode(list[GuildBanResponse] | None, data)
+        return decode(list[resources.Ban] | None, data)
 
     async def unban_user_from_guild(
         self,
@@ -2403,7 +2249,7 @@ class RestApi(Requester):
             reason=reason,
         )
 
-    async def get_guild_ban(self, guild_id: Snowflake, user_id: Snowflake) -> GuildBanResponse:
+    async def get_guild_ban(self, guild_id: Snowflake, user_id: Snowflake) -> resources.Ban:
         """Get Guild Ban.
 
         Returns a ban object for the given user or a 404 not found if the ban cannot be found.
@@ -2417,7 +2263,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id, "user_id": user_id},
             query=compact({}),
         )
-        return decode(GuildBanResponse, data)
+        return decode(resources.Ban, data)
 
     async def ban_user_from_guild(
         self,
@@ -2466,17 +2312,7 @@ class RestApi(Requester):
         )
         return decode(BulkBanUsersResponse, data)
 
-    async def list_guild_channels(
-        self, guild_id: Snowflake
-    ) -> (
-        list[
-            GuildChannelResponse
-            | PrivateChannelResponse
-            | PrivateGroupChannelResponse
-            | ThreadResponse
-        ]
-        | None
-    ):
+    async def list_guild_channels(self, guild_id: Snowflake) -> list[resources.Channel] | None:
         """Get Guild Channels.
 
         Returns a list of guild channel objects. Does not include threads.
@@ -2489,16 +2325,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(
-            list[
-                GuildChannelResponse
-                | PrivateChannelResponse
-                | PrivateGroupChannelResponse
-                | ThreadResponse
-            ]
-            | None,
-            data,
-        )
+        return decode(list[resources.Channel] | None, data)
 
     async def bulk_update_guild_channels(
         self, guild_id: Snowflake, *, body: list[dict[str, Any]], reason: str | None = None
@@ -2522,7 +2349,7 @@ class RestApi(Requester):
 
     async def create_guild_channel(
         self, guild_id: Snowflake, *, body: CreateGuildChannelRequest, reason: str | None = None
-    ) -> GuildChannelResponse:
+    ) -> resources.Channel:
         """Create Guild Channel.
 
         Create a new channel object for the guild. Requires the MANAGE_CHANNELS permission. If
@@ -2541,9 +2368,9 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(GuildChannelResponse, data)
+        return decode(resources.Channel, data)
 
-    async def list_guild_emojis(self, guild_id: Snowflake) -> list[EmojiResponse] | None:
+    async def list_guild_emojis(self, guild_id: Snowflake) -> list[resources.Emoji] | None:
         """List Guild Emojis.
 
         Returns a list of emoji objects for the given guild. Includes user fields if the bot has the
@@ -2557,11 +2384,11 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(list[EmojiResponse] | None, data)
+        return decode(list[resources.Emoji] | None, data)
 
     async def create_guild_emoji(
         self, guild_id: Snowflake, *, body: dict[str, Any], reason: str | None = None
-    ) -> EmojiResponse:
+    ) -> resources.Emoji:
         """Create Guild Emoji.
 
         Create a new emoji for the guild. Requires the CREATE_GUILD_EXPRESSIONS permission. Returns
@@ -2577,7 +2404,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(EmojiResponse, data)
+        return decode(resources.Emoji, data)
 
     async def delete_guild_emoji(
         self, guild_id: Snowflake, emoji_id: Snowflake, *, reason: str | None = None
@@ -2599,7 +2426,7 @@ class RestApi(Requester):
             reason=reason,
         )
 
-    async def get_guild_emoji(self, guild_id: Snowflake, emoji_id: Snowflake) -> EmojiResponse:
+    async def get_guild_emoji(self, guild_id: Snowflake, emoji_id: Snowflake) -> resources.Emoji:
         """Get Guild Emoji.
 
         Returns an emoji object for the given guild and emoji IDs. Includes the user field if the
@@ -2614,7 +2441,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id, "emoji_id": emoji_id},
             query=compact({}),
         )
-        return decode(EmojiResponse, data)
+        return decode(resources.Emoji, data)
 
     async def update_guild_emoji(
         self,
@@ -2623,7 +2450,7 @@ class RestApi(Requester):
         *,
         body: dict[str, Any],
         reason: str | None = None,
-    ) -> EmojiResponse:
+    ) -> resources.Emoji:
         """Modify Guild Emoji.
 
         Modify the given emoji. For emojis created by the current user, requires either the
@@ -2641,11 +2468,11 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(EmojiResponse, data)
+        return decode(resources.Emoji, data)
 
     async def update_guild_incident_actions(
         self, guild_id: Snowflake, *, body: GuildIncidentActionsRequest
-    ) -> GuildIncidentsDataResponse:
+    ) -> resources.IncidentsData:
         """Modify Guild Incident Actions.
 
         Modifies the incident actions of the guild. Returns a 200 with the Incidents Data object for
@@ -2660,18 +2487,11 @@ class RestApi(Requester):
             query=compact({}),
             body=encode(body),
         )
-        return decode(GuildIncidentsDataResponse, data)
+        return decode(resources.IncidentsData, data)
 
     async def list_guild_integrations(
         self, guild_id: Snowflake
-    ) -> (
-        list[
-            DiscordIntegrationResponse
-            | ExternalConnectionIntegrationResponse
-            | GuildSubscriptionIntegrationResponse
-        ]
-        | None
-    ):
+    ) -> list[resources.Integration] | None:
         """Get Guild Integrations.
 
         Returns a list of integration objects for the guild. Requires the MANAGE_GUILD permission.
@@ -2684,15 +2504,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(
-            list[
-                DiscordIntegrationResponse
-                | ExternalConnectionIntegrationResponse
-                | GuildSubscriptionIntegrationResponse
-            ]
-            | None,
-            data,
-        )
+        return decode(list[resources.Integration] | None, data)
 
     async def delete_guild_integration(
         self, guild_id: Snowflake, integration_id: Snowflake, *, reason: str | None = None
@@ -2714,9 +2526,7 @@ class RestApi(Requester):
             reason=reason,
         )
 
-    async def list_guild_invites(
-        self, guild_id: Snowflake
-    ) -> list[FriendInviteResponse | GroupDMInviteResponse | GuildInviteResponse | None] | None:
+    async def list_guild_invites(self, guild_id: Snowflake) -> list[resources.Invite | None] | None:
         """Get Guild Invites.
 
         Returns a list of invite objects. Requires the MANAGE_GUILD or VIEW_AUDIT_LOG permission.
@@ -2730,14 +2540,11 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(
-            list[FriendInviteResponse | GroupDMInviteResponse | GuildInviteResponse | None] | None,
-            data,
-        )
+        return decode(list[resources.Invite | None] | None, data)
 
     async def list_guild_members(
         self, guild_id: Snowflake, *, limit: int | None = None, after: Snowflake | None = None
-    ) -> list[GuildMemberResponse]:
+    ) -> list[resources.GuildMember]:
         """List Guild Members.
 
         Returns a list of guild member objects that are members of the guild.
@@ -2755,7 +2562,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({"limit": limit, "after": after}),
         )
-        return decode(list[GuildMemberResponse], data)
+        return decode(list[resources.GuildMember], data)
 
     async def update_my_guild_member(
         self, guild_id: Snowflake, *, body: dict[str, Any], reason: str | None = None
@@ -2795,7 +2602,7 @@ class RestApi(Requester):
 
     async def search_guild_members(
         self, guild_id: Snowflake, *, query: str, limit: int | None = None
-    ) -> list[GuildMemberResponse]:
+    ) -> list[resources.GuildMember]:
         """Search Guild Members.
 
         Returns a list of guild member objects whose username or nickname starts with a provided
@@ -2814,7 +2621,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({"query": query, "limit": limit}),
         )
-        return decode(list[GuildMemberResponse], data)
+        return decode(list[resources.GuildMember], data)
 
     async def delete_guild_member(
         self, guild_id: Snowflake, user_id: Snowflake, *, reason: str | None = None
@@ -2836,7 +2643,7 @@ class RestApi(Requester):
 
     async def get_guild_member(
         self, guild_id: Snowflake, user_id: Snowflake
-    ) -> GuildMemberResponse:
+    ) -> resources.GuildMember:
         """Get Guild Member.
 
         Returns a guild member object for the specified user.
@@ -2849,7 +2656,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id, "user_id": user_id},
             query=compact({}),
         )
-        return decode(GuildMemberResponse, data)
+        return decode(resources.GuildMember, data)
 
     async def update_guild_member(
         self,
@@ -2858,7 +2665,7 @@ class RestApi(Requester):
         *,
         body: dict[str, Any],
         reason: str | None = None,
-    ) -> GuildMemberResponse | None:
+    ) -> resources.GuildMember | None:
         """Modify Guild Member.
 
         Modify attributes of a guild member. Returns a 200 OK with the guild member as the body.
@@ -2875,11 +2682,11 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(GuildMemberResponse | None, data)
+        return decode(resources.GuildMember | None, data)
 
     async def add_guild_member(
         self, guild_id: Snowflake, user_id: Snowflake, *, body: BotAddGuildMemberRequest
-    ) -> GuildMemberResponse | None:
+    ) -> resources.GuildMember | None:
         """Add Guild Member.
 
         Adds a user to the guild, provided you have a valid oauth2 access token for the user with
@@ -2896,7 +2703,7 @@ class RestApi(Requester):
             query=compact({}),
             body=encode(body),
         )
-        return decode(GuildMemberResponse | None, data)
+        return decode(resources.GuildMember | None, data)
 
     async def delete_guild_member_role(
         self,
@@ -3062,7 +2869,7 @@ class RestApi(Requester):
         )
         return decode(GuildHomeSettingsResponse | None, data)
 
-    async def get_guilds_onboarding(self, guild_id: Snowflake) -> UserGuildOnboardingResponse:
+    async def get_guilds_onboarding(self, guild_id: Snowflake) -> resources.GuildOnboarding:
         """Get Guild Onboarding.
 
         Returns the Onboarding object for the guild.
@@ -3075,11 +2882,11 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(UserGuildOnboardingResponse, data)
+        return decode(resources.GuildOnboarding, data)
 
     async def put_guilds_onboarding(
         self, guild_id: Snowflake, *, body: UpdateGuildOnboardingRequest, reason: str | None = None
-    ) -> GuildOnboardingResponse:
+    ) -> resources.GuildOnboarding:
         """Modify Guild Onboarding.
 
         Modifies the onboarding configuration of the guild. Returns a 200 with the Onboarding object
@@ -3095,7 +2902,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(GuildOnboardingResponse, data)
+        return decode(resources.GuildOnboarding, data)
 
     async def get_guild_member_permissions(
         self, guild_id: Snowflake, user_id: Snowflake
@@ -3132,7 +2939,7 @@ class RestApi(Requester):
         )
         return decode(PermissionsResponse, data)
 
-    async def get_guild_preview(self, guild_id: Snowflake) -> GuildPreviewResponse:
+    async def get_guild_preview(self, guild_id: Snowflake) -> resources.GuildPreview:
         """Get Guild Preview.
 
         Returns the guild preview object for the given id. If the user is not in the guild, then the
@@ -3146,7 +2953,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(GuildPreviewResponse, data)
+        return decode(resources.GuildPreview, data)
 
     async def preview_prune_guild(
         self,
@@ -3203,7 +3010,7 @@ class RestApi(Requester):
 
     async def list_guild_voice_regions(
         self, guild_id: Snowflake
-    ) -> list[VoiceRegionResponse] | None:
+    ) -> list[resources.VoiceRegion] | None:
         """Get Guild Voice Regions.
 
         Returns a list of voice region objects for the guild. Unlike the similar /voice route, this
@@ -3217,7 +3024,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(list[VoiceRegionResponse] | None, data)
+        return decode(list[resources.VoiceRegion] | None, data)
 
     async def get_guild_join_requests(
         self,
@@ -3259,7 +3066,7 @@ class RestApi(Requester):
         )
         return decode(GuildJoinRequestResponse, data)
 
-    async def list_guild_roles(self, guild_id: Snowflake) -> list[GuildRoleResponse]:
+    async def list_guild_roles(self, guild_id: Snowflake) -> list[resources.Role]:
         """Get Guild Roles.
 
         Returns a list of role objects for the guild.
@@ -3272,7 +3079,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(list[GuildRoleResponse], data)
+        return decode(list[resources.Role], data)
 
     async def bulk_update_guild_roles(
         self,
@@ -3280,7 +3087,7 @@ class RestApi(Requester):
         *,
         body: list[UpdateRolePositionsRequest],
         reason: str | None = None,
-    ) -> list[GuildRoleResponse]:
+    ) -> list[resources.Role]:
         """Modify Guild Role Positions.
 
         Modify the positions of a set of role objects for the guild. Requires the MANAGE_ROLES
@@ -3297,11 +3104,11 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(list[GuildRoleResponse], data)
+        return decode(list[resources.Role], data)
 
     async def create_guild_role(
         self, guild_id: Snowflake, *, body: CreateRoleRequest, reason: str | None = None
-    ) -> GuildRoleResponse:
+    ) -> resources.Role:
         """Create Guild Role.
 
         Create a new role for the guild. Requires the MANAGE_ROLES permission. Returns the new role
@@ -3317,7 +3124,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(GuildRoleResponse, data)
+        return decode(resources.Role, data)
 
     async def guild_role_member_counts(self, guild_id: Snowflake) -> dict[str, int]:
         """Get Guild Role Member Counts.
@@ -3353,7 +3160,7 @@ class RestApi(Requester):
             reason=reason,
         )
 
-    async def get_guild_role(self, guild_id: Snowflake, role_id: Snowflake) -> GuildRoleResponse:
+    async def get_guild_role(self, guild_id: Snowflake, role_id: Snowflake) -> resources.Role:
         """Get Guild Role.
 
         Returns a role object for the specified role.
@@ -3366,7 +3173,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id, "role_id": role_id},
             query=compact({}),
         )
-        return decode(GuildRoleResponse, data)
+        return decode(resources.Role, data)
 
     async def update_guild_role(
         self,
@@ -3375,7 +3182,7 @@ class RestApi(Requester):
         *,
         body: UpdateRoleRequestPartial,
         reason: str | None = None,
-    ) -> GuildRoleResponse:
+    ) -> resources.Role:
         """Modify Guild Role.
 
         Modify a guild role. Requires the MANAGE_ROLES permission. Returns the updated role on
@@ -3391,18 +3198,11 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(GuildRoleResponse, data)
+        return decode(resources.Role, data)
 
     async def list_guild_scheduled_events(
         self, guild_id: Snowflake, *, with_user_count: bool | None = None
-    ) -> (
-        list[
-            ExternalScheduledEventResponse
-            | StageScheduledEventResponse
-            | VoiceScheduledEventResponse
-        ]
-        | None
-    ):
+    ) -> list[resources.GuildScheduledEvent] | None:
         """List Scheduled Events for Guild.
 
         Returns a list of guild scheduled event objects for the given guild.
@@ -3419,15 +3219,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({"with_user_count": with_user_count}),
         )
-        return decode(
-            list[
-                ExternalScheduledEventResponse
-                | StageScheduledEventResponse
-                | VoiceScheduledEventResponse
-            ]
-            | None,
-            data,
-        )
+        return decode(list[resources.GuildScheduledEvent] | None, data)
 
     async def create_guild_scheduled_event(
         self,
@@ -3437,7 +3229,7 @@ class RestApi(Requester):
         | StageScheduledEventCreateRequest
         | VoiceScheduledEventCreateRequest,
         reason: str | None = None,
-    ) -> ExternalScheduledEventResponse | StageScheduledEventResponse | VoiceScheduledEventResponse:
+    ) -> resources.GuildScheduledEvent:
         """Create Guild Scheduled Event.
 
         Create a guild scheduled event in the guild. Returns a guild scheduled event object on
@@ -3453,12 +3245,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(
-            ExternalScheduledEventResponse
-            | StageScheduledEventResponse
-            | VoiceScheduledEventResponse,
-            data,
-        )
+        return decode(resources.GuildScheduledEvent, data)
 
     async def delete_guild_scheduled_event(
         self, guild_id: Snowflake, guild_scheduled_event_id: Snowflake
@@ -3483,7 +3270,7 @@ class RestApi(Requester):
         guild_scheduled_event_id: Snowflake,
         *,
         with_user_count: bool | None = None,
-    ) -> ExternalScheduledEventResponse | StageScheduledEventResponse | VoiceScheduledEventResponse:
+    ) -> resources.GuildScheduledEvent:
         """Get Guild Scheduled Event.
 
         Get a guild scheduled event. Returns a guild scheduled event object on success.
@@ -3500,12 +3287,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id, "guild_scheduled_event_id": guild_scheduled_event_id},
             query=compact({"with_user_count": with_user_count}),
         )
-        return decode(
-            ExternalScheduledEventResponse
-            | StageScheduledEventResponse
-            | VoiceScheduledEventResponse,
-            data,
-        )
+        return decode(resources.GuildScheduledEvent, data)
 
     async def update_guild_scheduled_event(
         self,
@@ -3516,7 +3298,7 @@ class RestApi(Requester):
         | StageScheduledEventPatchRequestPartial
         | VoiceScheduledEventPatchRequestPartial,
         reason: str | None = None,
-    ) -> ExternalScheduledEventResponse | StageScheduledEventResponse | VoiceScheduledEventResponse:
+    ) -> resources.GuildScheduledEvent:
         """Modify Guild Scheduled Event.
 
         Modify a guild scheduled event. Returns the modified guild scheduled event object on
@@ -3532,12 +3314,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(
-            ExternalScheduledEventResponse
-            | StageScheduledEventResponse
-            | VoiceScheduledEventResponse,
-            data,
-        )
+        return decode(resources.GuildScheduledEvent, data)
 
     async def create_guild_scheduled_event_exception(
         self,
@@ -3608,7 +3385,7 @@ class RestApi(Requester):
         limit: int | None = None,
         before: Snowflake | None = None,
         after: Snowflake | None = None,
-    ) -> list[ScheduledEventUserResponse] | None:
+    ) -> list[resources.GuildScheduledEventUser] | None:
         """Get Guild Scheduled Event Users.
 
         Get a list of guild scheduled event users subscribed to a guild scheduled event. Returns a
@@ -3632,7 +3409,7 @@ class RestApi(Requester):
                 {"with_member": with_member, "limit": limit, "before": before, "after": after}
             ),
         )
-        return decode(list[ScheduledEventUserResponse] | None, data)
+        return decode(list[resources.GuildScheduledEventUser] | None, data)
 
     async def count_guild_scheduled_event_users(
         self,
@@ -3714,7 +3491,7 @@ class RestApi(Requester):
 
     async def create_guild_soundboard_sound(
         self, guild_id: Snowflake, *, body: SoundboardCreateRequest, reason: str | None = None
-    ) -> SoundboardSoundResponse:
+    ) -> resources.SoundboardSound:
         """Create Guild Soundboard Sound.
 
         Create a new soundboard sound for the guild. Requires the CREATE_GUILD_EXPRESSIONS
@@ -3731,7 +3508,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(SoundboardSoundResponse, data)
+        return decode(resources.SoundboardSound, data)
 
     async def delete_guild_soundboard_sound(
         self, guild_id: Snowflake, sound_id: Snowflake, *, reason: str | None = None
@@ -3755,7 +3532,7 @@ class RestApi(Requester):
 
     async def get_guild_soundboard_sound(
         self, guild_id: Snowflake, sound_id: Snowflake
-    ) -> SoundboardSoundResponse:
+    ) -> resources.SoundboardSound:
         """Get Guild Soundboard Sound.
 
         Returns a soundboard sound object for the given sound id. Includes the user field if the bot
@@ -3769,7 +3546,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id, "sound_id": sound_id},
             query=compact({}),
         )
-        return decode(SoundboardSoundResponse, data)
+        return decode(resources.SoundboardSound, data)
 
     async def update_guild_soundboard_sound(
         self,
@@ -3778,7 +3555,7 @@ class RestApi(Requester):
         *,
         body: SoundboardPatchRequestPartial,
         reason: str | None = None,
-    ) -> SoundboardSoundResponse:
+    ) -> resources.SoundboardSound:
         """Modify Guild Soundboard Sound.
 
         Modify the given soundboard sound. For sounds created by the current user, requires either
@@ -3796,9 +3573,9 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(SoundboardSoundResponse, data)
+        return decode(resources.SoundboardSound, data)
 
-    async def list_guild_stickers(self, guild_id: Snowflake) -> list[GuildStickerResponse]:
+    async def list_guild_stickers(self, guild_id: Snowflake) -> list[resources.Sticker]:
         """List Guild Stickers.
 
         Returns an array of sticker objects for the given guild. Includes user fields if the bot has
@@ -3812,7 +3589,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(list[GuildStickerResponse], data)
+        return decode(list[resources.Sticker], data)
 
     async def create_guild_sticker(
         self,
@@ -3821,7 +3598,7 @@ class RestApi(Requester):
         body: dict[str, Any],
         files: Mapping[str, bytes] | None = None,
         reason: str | None = None,
-    ) -> GuildStickerResponse:
+    ) -> resources.Sticker:
         """Create Guild Sticker.
 
         Create a new sticker for the guild. Send a multipart/form-data body as described in
@@ -3839,7 +3616,7 @@ class RestApi(Requester):
             files=files,
             reason=reason,
         )
-        return decode(GuildStickerResponse, data)
+        return decode(resources.Sticker, data)
 
     async def delete_guild_sticker(
         self, guild_id: Snowflake, sticker_id: Snowflake, *, reason: str | None = None
@@ -3863,7 +3640,7 @@ class RestApi(Requester):
 
     async def get_guild_sticker(
         self, guild_id: Snowflake, sticker_id: Snowflake
-    ) -> GuildStickerResponse:
+    ) -> resources.Sticker:
         """Get Guild Sticker.
 
         Returns a sticker object for the given guild and sticker IDs. Includes the user field if the
@@ -3877,7 +3654,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id, "sticker_id": sticker_id},
             query=compact({}),
         )
-        return decode(GuildStickerResponse, data)
+        return decode(resources.Sticker, data)
 
     async def update_guild_sticker(
         self,
@@ -3886,7 +3663,7 @@ class RestApi(Requester):
         *,
         body: dict[str, Any],
         reason: str | None = None,
-    ) -> GuildStickerResponse:
+    ) -> resources.Sticker:
         """Modify Guild Sticker.
 
         Modify the given sticker. For stickers created by the current user, requires either the
@@ -3904,9 +3681,11 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(GuildStickerResponse, data)
+        return decode(resources.Sticker, data)
 
-    async def list_guild_templates(self, guild_id: Snowflake) -> list[GuildTemplateResponse] | None:
+    async def list_guild_templates(
+        self, guild_id: Snowflake
+    ) -> list[resources.GuildTemplate] | None:
         """Get Guild Templates.
 
         Returns an array of guild template objects. Requires the MANAGE_GUILD permission.
@@ -3919,11 +3698,11 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(list[GuildTemplateResponse] | None, data)
+        return decode(list[resources.GuildTemplate] | None, data)
 
     async def create_guild_template(
         self, guild_id: Snowflake, *, body: dict[str, Any]
-    ) -> GuildTemplateResponse:
+    ) -> resources.GuildTemplate:
         """Create Guild Template.
 
         Creates a template for the guild. Requires the MANAGE_GUILD permission. Returns the created
@@ -3938,9 +3717,11 @@ class RestApi(Requester):
             query=compact({}),
             body=encode(body),
         )
-        return decode(GuildTemplateResponse, data)
+        return decode(resources.GuildTemplate, data)
 
-    async def delete_guild_template(self, guild_id: Snowflake, code: str) -> GuildTemplateResponse:
+    async def delete_guild_template(
+        self, guild_id: Snowflake, code: str
+    ) -> resources.GuildTemplate:
         """Delete Guild Template.
 
         Deletes the template. Requires the MANAGE_GUILD permission. Returns the deleted guild
@@ -3954,11 +3735,11 @@ class RestApi(Requester):
             path={"guild_id": guild_id, "code": code},
             query=compact({}),
         )
-        return decode(GuildTemplateResponse, data)
+        return decode(resources.GuildTemplate, data)
 
     async def update_guild_template(
         self, guild_id: Snowflake, code: str, *, body: dict[str, Any]
-    ) -> GuildTemplateResponse:
+    ) -> resources.GuildTemplate:
         """Modify Guild Template.
 
         Modifies the template's metadata. Requires the MANAGE_GUILD permission. Returns the guild
@@ -3973,9 +3754,9 @@ class RestApi(Requester):
             query=compact({}),
             body=encode(body),
         )
-        return decode(GuildTemplateResponse, data)
+        return decode(resources.GuildTemplate, data)
 
-    async def sync_guild_template(self, guild_id: Snowflake, code: str) -> GuildTemplateResponse:
+    async def sync_guild_template(self, guild_id: Snowflake, code: str) -> resources.GuildTemplate:
         """Sync Guild Template.
 
         Syncs the template to the guild's current state. Requires the MANAGE_GUILD permission.
@@ -3989,7 +3770,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id, "code": code},
             query=compact({}),
         )
-        return decode(GuildTemplateResponse, data)
+        return decode(resources.GuildTemplate, data)
 
     async def get_active_guild_threads(self, guild_id: Snowflake) -> ThreadsResponse:
         """List Active Guild Threads.
@@ -4023,7 +3804,7 @@ class RestApi(Requester):
         )
         return decode(VanityURLResponse, data)
 
-    async def get_self_voice_state(self, guild_id: Snowflake) -> VoiceStateResponse:
+    async def get_self_voice_state(self, guild_id: Snowflake) -> resources.VoiceState:
         """Get Current User Voice State.
 
         Returns the current user's voice state in the guild.
@@ -4036,7 +3817,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(VoiceStateResponse, data)
+        return decode(resources.VoiceState, data)
 
     async def update_self_voice_state(
         self, guild_id: Snowflake, *, body: UpdateSelfVoiceStateRequestPartial
@@ -4056,7 +3837,9 @@ class RestApi(Requester):
             body=encode(body),
         )
 
-    async def get_voice_state(self, guild_id: Snowflake, user_id: Snowflake) -> VoiceStateResponse:
+    async def get_voice_state(
+        self, guild_id: Snowflake, user_id: Snowflake
+    ) -> resources.VoiceState:
         """Get User Voice State.
 
         Returns the specified user's voice state in the guild.
@@ -4069,7 +3852,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id, "user_id": user_id},
             query=compact({}),
         )
-        return decode(VoiceStateResponse, data)
+        return decode(resources.VoiceState, data)
 
     async def update_voice_state(
         self, guild_id: Snowflake, user_id: Snowflake, *, body: UpdateVoiceStateRequestPartial
@@ -4089,16 +3872,7 @@ class RestApi(Requester):
             body=encode(body),
         )
 
-    async def get_guild_webhooks(
-        self, guild_id: Snowflake
-    ) -> (
-        list[
-            ApplicationIncomingWebhookResponse
-            | ChannelFollowerWebhookResponse
-            | GuildIncomingWebhookResponse
-        ]
-        | None
-    ):
+    async def get_guild_webhooks(self, guild_id: Snowflake) -> list[resources.Webhook] | None:
         """Get Guild Webhooks.
 
         Returns a list of guild webhook objects. Requires the MANAGE_WEBHOOKS permission.
@@ -4111,17 +3885,9 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(
-            list[
-                ApplicationIncomingWebhookResponse
-                | ChannelFollowerWebhookResponse
-                | GuildIncomingWebhookResponse
-            ]
-            | None,
-            data,
-        )
+        return decode(list[resources.Webhook] | None, data)
 
-    async def get_guild_welcome_screen(self, guild_id: Snowflake) -> GuildWelcomeScreenResponse:
+    async def get_guild_welcome_screen(self, guild_id: Snowflake) -> resources.WelcomeScreen:
         """Get Guild Welcome Screen.
 
         Returns the Welcome Screen object for the guild. If the welcome screen is not enabled, the
@@ -4135,7 +3901,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(GuildWelcomeScreenResponse, data)
+        return decode(resources.WelcomeScreen, data)
 
     async def update_guild_welcome_screen(
         self,
@@ -4143,7 +3909,7 @@ class RestApi(Requester):
         *,
         body: WelcomeScreenPatchRequestPartial,
         reason: str | None = None,
-    ) -> GuildWelcomeScreenResponse:
+    ) -> resources.WelcomeScreen:
         """Modify Guild Welcome Screen.
 
         Modify the guild's Welcome Screen. Requires the MANAGE_GUILD permission. Returns the updated
@@ -4159,9 +3925,9 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(GuildWelcomeScreenResponse, data)
+        return decode(resources.WelcomeScreen, data)
 
-    async def get_guild_widget_settings(self, guild_id: Snowflake) -> WidgetSettingsResponse:
+    async def get_guild_widget_settings(self, guild_id: Snowflake) -> resources.GuildWidgetSettings:
         """Get Guild Widget Settings.
 
         Returns a guild widget settings object. Requires the MANAGE_GUILD permission.
@@ -4174,11 +3940,11 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(WidgetSettingsResponse, data)
+        return decode(resources.GuildWidgetSettings, data)
 
     async def update_guild_widget_settings(
         self, guild_id: Snowflake, *, body: dict[str, Any], reason: str | None = None
-    ) -> WidgetSettingsResponse:
+    ) -> resources.GuildWidgetSettings:
         """Modify Guild Widget.
 
         Modify a guild widget settings object for the guild. All attributes may be passed in with
@@ -4195,9 +3961,9 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(WidgetSettingsResponse, data)
+        return decode(resources.GuildWidgetSettings, data)
 
-    async def get_guild_widget(self, guild_id: Snowflake) -> WidgetResponse:
+    async def get_guild_widget(self, guild_id: Snowflake) -> resources.GuildWidget:
         """Get Guild Widget.
 
         Returns the widget for the guild. Fires an Invite Create Gateway event when an invite
@@ -4211,7 +3977,7 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(WidgetResponse, data)
+        return decode(resources.GuildWidget, data)
 
     async def get_guild_widget_png(
         self, guild_id: Snowflake, *, style: WidgetImageStyles | None = None
@@ -4271,9 +4037,7 @@ class RestApi(Requester):
         )
         return decode(InteractionCallbackResponse | None, data)
 
-    async def invite_revoke(
-        self, code: str, *, reason: str | None = None
-    ) -> FriendInviteResponse | GroupDMInviteResponse | GuildInviteResponse:
+    async def invite_revoke(self, code: str, *, reason: str | None = None) -> resources.Invite:
         """Delete Invite.
 
         Delete an invite. Requires the MANAGE_CHANNELS permission on the channel this invite belongs
@@ -4289,7 +4053,7 @@ class RestApi(Requester):
             query=compact({}),
             reason=reason,
         )
-        return decode(FriendInviteResponse | GroupDMInviteResponse | GuildInviteResponse, data)
+        return decode(resources.Invite, data)
 
     async def invite_resolve(
         self,
@@ -4299,7 +4063,7 @@ class RestApi(Requester):
         guild_scheduled_event_id: Snowflake | None = None,
         target_channel_id: Snowflake | None = None,
         target_message_id: Snowflake | None = None,
-    ) -> FriendInviteResponse | GroupDMInviteResponse | GuildInviteResponse:
+    ) -> resources.Invite:
         """Get Invite.
 
         Returns an invite object for the given code.
@@ -4324,7 +4088,7 @@ class RestApi(Requester):
                 }
             ),
         )
-        return decode(FriendInviteResponse | GroupDMInviteResponse | GuildInviteResponse, data)
+        return decode(resources.Invite, data)
 
     async def get_invite_target_users(self, code: str) -> str:
         """Get Target Users.
@@ -4491,7 +4255,7 @@ class RestApi(Requester):
             query=compact({}),
         )
 
-    async def get_lobby(self, lobby_id: Snowflake) -> LobbyResponse:
+    async def get_lobby(self, lobby_id: Snowflake) -> resources.Lobby:
         """Get Lobby.
 
         Returns a lobby object for the specified lobby id, if it exists.
@@ -4504,7 +4268,7 @@ class RestApi(Requester):
             path={"lobby_id": lobby_id},
             query=compact({}),
         )
-        return decode(LobbyResponse, data)
+        return decode(resources.Lobby, data)
 
     async def edit_lobby(self, lobby_id: Snowflake, *, body: dict[str, Any]) -> LobbyResponse:
         """Modify Lobby.
@@ -4733,7 +4497,7 @@ class RestApi(Requester):
         )
         return decode(OAuth2GetAuthorizationResponse, data)
 
-    async def get_my_oauth2_application(self) -> PrivateApplicationResponse:
+    async def get_my_oauth2_application(self) -> resources.Application:
         """Get Current Bot Application Information.
 
         Returns the bot's application object.
@@ -4746,7 +4510,7 @@ class RestApi(Requester):
             path={},
             query=compact({}),
         )
-        return decode(PrivateApplicationResponse, data)
+        return decode(resources.Application, data)
 
     async def get_public_keys(self) -> OAuth2GetKeys:
         """Get public keys.
@@ -4851,7 +4615,7 @@ class RestApi(Requester):
         after: Snowflake | None = None,
         limit: int | None = None,
         user_id: Snowflake | None = None,
-    ) -> list[SubscriptionResponse]:
+    ) -> list[resources.Subscription]:
         """List SKU Subscriptions.
 
         Returns all subscriptions containing the SKU, filtered by user. Returns a list of
@@ -4873,11 +4637,11 @@ class RestApi(Requester):
             path={"sku_id": sku_id},
             query=compact({"before": before, "after": after, "limit": limit, "user_id": user_id}),
         )
-        return decode(list[SubscriptionResponse], data)
+        return decode(list[resources.Subscription], data)
 
     async def get_sku_subscription(
         self, sku_id: Snowflake, subscription_id: Snowflake, *, user_id: Snowflake | None = None
-    ) -> SubscriptionResponse:
+    ) -> resources.Subscription:
         """Get SKU Subscription.
 
         Get a subscription by its ID. Returns a subscription object.
@@ -4895,9 +4659,9 @@ class RestApi(Requester):
             path={"sku_id": sku_id, "subscription_id": subscription_id},
             query=compact({"user_id": user_id}),
         )
-        return decode(SubscriptionResponse, data)
+        return decode(resources.Subscription, data)
 
-    async def get_soundboard_default_sounds(self) -> list[SoundboardSoundResponse]:
+    async def get_soundboard_default_sounds(self) -> list[resources.SoundboardSound]:
         """List Default Soundboard Sounds.
 
         Returns an array of soundboard sound objects that can be used by all users.
@@ -4910,11 +4674,11 @@ class RestApi(Requester):
             path={},
             query=compact({}),
         )
-        return decode(list[SoundboardSoundResponse], data)
+        return decode(list[resources.SoundboardSound], data)
 
     async def create_stage_instance(
         self, *, body: dict[str, Any], reason: str | None = None
-    ) -> StageInstanceResponse:
+    ) -> resources.StageInstance:
         """Create Stage Instance.
 
         Creates a new Stage instance associated to a Stage channel. Returns that Stage instance.
@@ -4930,7 +4694,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(StageInstanceResponse, data)
+        return decode(resources.StageInstance, data)
 
     async def delete_stage_instance(
         self, channel_id: Snowflake, *, reason: str | None = None
@@ -4967,7 +4731,7 @@ class RestApi(Requester):
 
     async def update_stage_instance(
         self, channel_id: Snowflake, *, body: dict[str, Any], reason: str | None = None
-    ) -> StageInstanceResponse:
+    ) -> resources.StageInstance:
         """Modify Stage Instance.
 
         Updates fields of an existing Stage instance. Returns the updated Stage instance. Fires a
@@ -4983,7 +4747,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(StageInstanceResponse, data)
+        return decode(resources.StageInstance, data)
 
     async def list_sticker_packs(self) -> StickerPackCollectionResponse:
         """List Sticker Packs.
@@ -5000,7 +4764,7 @@ class RestApi(Requester):
         )
         return decode(StickerPackCollectionResponse, data)
 
-    async def get_sticker_pack(self, pack_id: Snowflake) -> StickerPackResponse:
+    async def get_sticker_pack(self, pack_id: Snowflake) -> resources.StickerPack:
         """Get Sticker Pack.
 
         Returns a sticker pack object for the given sticker pack ID.
@@ -5013,11 +4777,9 @@ class RestApi(Requester):
             path={"pack_id": pack_id},
             query=compact({}),
         )
-        return decode(StickerPackResponse, data)
+        return decode(resources.StickerPack, data)
 
-    async def get_sticker(
-        self, sticker_id: Snowflake
-    ) -> GuildStickerResponse | StandardStickerResponse:
+    async def get_sticker(self, sticker_id: Snowflake) -> resources.Sticker:
         """Get Sticker.
 
         Returns a sticker object for the given sticker ID.
@@ -5030,9 +4792,9 @@ class RestApi(Requester):
             path={"sticker_id": sticker_id},
             query=compact({}),
         )
-        return decode(GuildStickerResponse | StandardStickerResponse, data)
+        return decode(resources.Sticker, data)
 
-    async def get_my_user(self) -> UserPIIResponse:
+    async def get_my_user(self) -> resources.User:
         """Get Current User.
 
         Returns the user object of the requester's account. For OAuth2, this requires the identify
@@ -5047,9 +4809,9 @@ class RestApi(Requester):
             path={},
             query=compact({}),
         )
-        return decode(UserPIIResponse, data)
+        return decode(resources.User, data)
 
-    async def update_my_user(self, *, body: BotAccountPatchRequest) -> UserPIIResponse:
+    async def update_my_user(self, *, body: BotAccountPatchRequest) -> resources.User:
         """Modify Current User.
 
         Modify the requester's user account settings. Returns a user object on success. Fires a User
@@ -5064,7 +4826,7 @@ class RestApi(Requester):
             query=compact({}),
             body=encode(body),
         )
-        return decode(UserPIIResponse, data)
+        return decode(resources.User, data)
 
     async def get_current_user_application_entitlements(
         self,
@@ -5101,7 +4863,7 @@ class RestApi(Requester):
 
     async def get_application_user_role_connection(
         self, application_id: Snowflake
-    ) -> ApplicationUserRoleConnectionResponse:
+    ) -> resources.ApplicationRoleConnection:
         """Get Current User Application Role Connection.
 
         Returns the application role connection for the user. Requires an OAuth2 access token with
@@ -5115,11 +4877,11 @@ class RestApi(Requester):
             path={"application_id": application_id},
             query=compact({}),
         )
-        return decode(ApplicationUserRoleConnectionResponse, data)
+        return decode(resources.ApplicationRoleConnection, data)
 
     async def update_application_user_role_connection(
         self, application_id: Snowflake, *, body: UpdateApplicationUserRoleConnectionRequest
-    ) -> ApplicationUserRoleConnectionResponse:
+    ) -> resources.ApplicationRoleConnection:
         """Update Current User Application Role Connection.
 
         Updates and returns the application role connection for the user. Requires an OAuth2 access
@@ -5134,11 +4896,9 @@ class RestApi(Requester):
             query=compact({}),
             body=encode(body),
         )
-        return decode(ApplicationUserRoleConnectionResponse, data)
+        return decode(resources.ApplicationRoleConnection, data)
 
-    async def create_dm(
-        self, *, body: CreatePrivateChannelRequest
-    ) -> PrivateChannelResponse | PrivateGroupChannelResponse:
+    async def create_dm(self, *, body: CreatePrivateChannelRequest) -> resources.Channel:
         """Create DM.
 
         Create a new DM channel with a user. Returns a DM channel object (if one already exists, it
@@ -5153,9 +4913,9 @@ class RestApi(Requester):
             query=compact({}),
             body=encode(body),
         )
-        return decode(PrivateChannelResponse | PrivateGroupChannelResponse, data)
+        return decode(resources.Channel, data)
 
-    async def list_my_connections(self) -> list[ConnectedAccountResponse] | None:
+    async def list_my_connections(self) -> list[resources.Connection] | None:
         """Get Current User Connections.
 
         Returns a list of connection objects. Requires the connections OAuth2 scope.
@@ -5168,7 +4928,7 @@ class RestApi(Requester):
             path={},
             query=compact({}),
         )
-        return decode(list[ConnectedAccountResponse] | None, data)
+        return decode(list[resources.Connection] | None, data)
 
     async def list_my_guilds(
         self,
@@ -5226,7 +4986,7 @@ class RestApi(Requester):
             query=compact({}),
         )
 
-    async def get_my_guild_member(self, guild_id: Snowflake) -> PrivateGuildMemberResponse:
+    async def get_my_guild_member(self, guild_id: Snowflake) -> resources.GuildMember:
         """Get Current User Guild Member.
 
         Returns a guild member object for the current user. Requires the guilds.members.read OAuth2
@@ -5240,9 +5000,9 @@ class RestApi(Requester):
             path={"guild_id": guild_id},
             query=compact({}),
         )
-        return decode(PrivateGuildMemberResponse, data)
+        return decode(resources.GuildMember, data)
 
-    async def get_user(self, user_id: Snowflake) -> UserResponse:
+    async def get_user(self, user_id: Snowflake) -> resources.User:
         """Get User.
 
         Returns a user object for a given user ID.
@@ -5255,7 +5015,7 @@ class RestApi(Requester):
             path={"user_id": user_id},
             query=compact({}),
         )
-        return decode(UserResponse, data)
+        return decode(resources.User, data)
 
     async def get_application_identities_by_user_id(
         self, user_id: Snowflake, application_id: Snowflake
@@ -5305,7 +5065,7 @@ class RestApi(Requester):
             body=encode(body),
         )
 
-    async def list_voice_regions(self) -> list[VoiceRegionResponse] | None:
+    async def list_voice_regions(self) -> list[resources.VoiceRegion] | None:
         """List Voice Regions.
 
         Returns an array of voice region objects that can be used when setting a voice or stage
@@ -5319,7 +5079,7 @@ class RestApi(Requester):
             path={},
             query=compact({}),
         )
-        return decode(list[VoiceRegionResponse] | None, data)
+        return decode(list[resources.VoiceRegion] | None, data)
 
     async def delete_webhook(self, webhook_id: Snowflake, *, reason: str | None = None) -> None:
         """Delete Webhook.
@@ -5337,13 +5097,7 @@ class RestApi(Requester):
             reason=reason,
         )
 
-    async def get_webhook(
-        self, webhook_id: Snowflake
-    ) -> (
-        ApplicationIncomingWebhookResponse
-        | ChannelFollowerWebhookResponse
-        | GuildIncomingWebhookResponse
-    ):
+    async def get_webhook(self, webhook_id: Snowflake) -> resources.Webhook:
         """Get Webhook.
 
         Returns the new webhook object for the given id.
@@ -5356,20 +5110,11 @@ class RestApi(Requester):
             path={"webhook_id": webhook_id},
             query=compact({}),
         )
-        return decode(
-            ApplicationIncomingWebhookResponse
-            | ChannelFollowerWebhookResponse
-            | GuildIncomingWebhookResponse,
-            data,
-        )
+        return decode(resources.Webhook, data)
 
     async def update_webhook(
         self, webhook_id: Snowflake, *, body: dict[str, Any], reason: str | None = None
-    ) -> (
-        ApplicationIncomingWebhookResponse
-        | ChannelFollowerWebhookResponse
-        | GuildIncomingWebhookResponse
-    ):
+    ) -> resources.Webhook:
         """Modify Webhook.
 
         Modify a webhook. Requires the MANAGE_WEBHOOKS permission. Returns the updated webhook
@@ -5385,12 +5130,7 @@ class RestApi(Requester):
             body=encode(body),
             reason=reason,
         )
-        return decode(
-            ApplicationIncomingWebhookResponse
-            | ChannelFollowerWebhookResponse
-            | GuildIncomingWebhookResponse,
-            data,
-        )
+        return decode(resources.Webhook, data)
 
     async def delete_webhook_by_token(self, webhook_id: Snowflake, webhook_token: str) -> None:
         """Delete Webhook with Token.
@@ -5633,7 +5373,7 @@ class RestApi(Requester):
         message_id: Snowflake,
         *,
         thread_id: Snowflake | None = None,
-    ) -> MessageResponse:
+    ) -> resources.Message:
         """Get Webhook Message.
 
         Returns a previously-sent webhook message from the same token. Returns a message object on
@@ -5655,7 +5395,7 @@ class RestApi(Requester):
             },
             query=compact({"thread_id": thread_id}),
         )
-        return decode(MessageResponse, data)
+        return decode(resources.Message, data)
 
     async def update_webhook_message(
         self,
@@ -5667,7 +5407,7 @@ class RestApi(Requester):
         files: Mapping[str, bytes] | None = None,
         thread_id: Snowflake | None = None,
         with_components: bool | None = None,
-    ) -> MessageResponse:
+    ) -> resources.Message:
         """Edit Webhook Message.
 
         Edits a previously-sent webhook message from the same token. Returns a message object on
@@ -5694,7 +5434,7 @@ class RestApi(Requester):
             body=encode(body),
             files=files,
         )
-        return decode(MessageResponse, data)
+        return decode(resources.Message, data)
 
     async def execute_slack_compatible_webhook(
         self,
