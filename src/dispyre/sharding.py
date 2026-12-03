@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from dispyre.discord.events.gateway import GatewayIntents
     from dispyre.discord.events.gateway_events import UpdatePresence
     from dispyre.discord.rest.client import RestApi
-    from dispyre.protocols import EventHandler, GatewayTransport
+    from dispyre.protocols import EventHandler, GatewayTransport, Tracer
 
 __all__ = ["IDENTIFY_INTERVAL", "IdentifyLimiter", "ShardManager", "shard_for_guild"]
 
@@ -72,6 +72,7 @@ class ShardManager:
     shard_ids: Sequence[int] | None = None
     """`None` runs every shard. Give a subset to split the shards across processes."""
     presence: UpdatePresence | None = None
+    tracers: Sequence[Tracer] = ()
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
     jitter: Callable[[], float] = random.random
     clock: Callable[[], float] = time.monotonic
@@ -104,6 +105,7 @@ class ShardManager:
                 handlers=self.handlers,
                 url=url,
                 presence=self.presence,
+                tracers=self.tracers,
                 jitter=self.jitter,
                 sleep=self.sleep,
                 clock=self.clock,

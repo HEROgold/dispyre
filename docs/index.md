@@ -36,6 +36,7 @@ Everything past the requester is off until you pass it. Each part is a list argu
 | `caches=[...]` | `Cache` | Answers repeated `GET` requests without sending them | [Caching](caching.md) |
 | `rate_limiters=[...]` | `RateLimiter` | Holds requests back until they may go out | [Rate limiting](rate-limiting.md) |
 | `resolvers=[...]` | `PartialResolver` | Turns a partial model into the full one with `await partial.fetch()` | [Resolving partials](resolving.md) |
+| `tracers=[...]` | `Tracer` | Runs around each REST request and gateway dispatch, for timing or tracing | [Tracing](gateway.md#tracing) |
 | `client.gateway(transport, ...)` | `GatewayTransport`, `EventHandler` | Receives events live | [Gateway](gateway.md) |
 | `client.shards(transports, ...)` | `GatewayTransport`, `EventHandler` | Runs one gateway per shard | [Sharding](gateway.md#sharding) |
 

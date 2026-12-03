@@ -28,6 +28,7 @@ if TYPE_CHECKING:
         GatewayTransport,
         PartialResolver,
         RateLimiter,
+        Tracer,
     )
 
 __all__ = ["Client"]
@@ -40,7 +41,7 @@ class Client:
     Every `client.rest` call runs these steps. Lists are used in the order given.
 
     1. `GET` only: a cache hit returns and is copied into the caches before it.
-    2. Enter each rate limiter. Leave them in reverse order.
+    2. Enter each tracer, then each rate limiter. Leave them in reverse order.
     3. Send with `requester`.
     4. `GET`: store the answer in every cache.
     5. Other methods: remove the cached `GET` of the same path. A `GET` cached with query
@@ -55,6 +56,7 @@ class Client:
     caches: Sequence[Cache] = ()
     rate_limiters: Sequence[RateLimiter] = ()
     resolvers: Sequence[PartialResolver] = ()
+    tracers: Sequence[Tracer] = ()
     rest: RestApi = field(init=False)
 
     def __post_init__(self) -> None:
@@ -81,7 +83,9 @@ class Client:
         `token` is a parameter because the client doesn't hold it. Your `Requester` does.
         """
         feeding = (self._feed_event,) if self.resolvers else ()
-        return Gateway(transport, token, intents, handlers=(*feeding, *handlers))
+        return Gateway(
+            transport, token, intents, handlers=(*feeding, *handlers), tracers=self.tracers
+        )
 
     def shards(  # noqa: PLR0913
         self,
@@ -105,6 +109,7 @@ class Client:
             shard_count=shard_count,
             shard_ids=shard_ids,
             presence=presence,
+            tracers=self.tracers,
         )
 
     async def resolve(self, partial: Partial[F], **parents: str) -> F:
@@ -154,6 +159,8 @@ class _Pipeline(RestApi):
         reason: str | None,
     ) -> Response:
         async with AsyncExitStack() as stack:
+            for tracer in self.client.tracers:
+                stack.enter_context(tracer.trace("rest", f"{route.method} {route.path}"))
             for limiter in self.client.rate_limiters:
                 await stack.enter_async_context(limiter.limit(route, path))
             return await self.client.requester.request(

@@ -150,3 +150,35 @@ Discord allows one IDENTIFY per 5 seconds for each bucket `shard_id % max_concur
 manager shares one `IdentifyLimiter` between its shards, and every IDENTIFY waits on it,
 including a new session after an invalid session. A RESUME doesn't. `shard_for_guild` does the
 guild math without a manager.
+
+## Tracing
+
+A `Tracer` has one method, `trace(kind, name)`, that returns a context manager. Pass a list as
+`tracers=` to `Client`. Dispyre enters each one around every REST request that reaches the
+requester, and around the handlers of every gateway dispatch. Cache hits aren't traced.
+
+`kind` is `"rest"` or `"dispatch"`. `name` is the route and path template for REST, such as
+`GET /channels/{channel_id}`, and the event name for a dispatch, such as `MESSAGE_CREATE`.
+Neither holds ids or user input, so both are safe as span names. An exception from the traced
+work passes through the context manager's `__exit__`, which is how a tracer sees a failure.
+
+```python
+import time
+from contextlib import contextmanager
+
+
+class Timer:
+    @contextmanager
+    def trace(self, kind, name):
+        start = time.perf_counter()
+        try:
+            yield
+        finally:
+            print(kind, name, time.perf_counter() - start)
+
+
+client = Client(requester, tracers=[Timer()])
+```
+
+`client.gateway` and `client.shards` pass the tracers on. Building a `Gateway` or
+`ShardManager` directly takes the same `tracers=` argument, for dispatches only.

@@ -12,6 +12,7 @@ from dispyre.protocols import (
     GatewayTransport,
     PartialResolver,
     RateLimiter,
+    Tracer,
 )
 from dispyre.resolve import Resolver, ResolverChain, feed, use
 from dispyre.sentinel import MISSING, Missing
@@ -38,6 +39,7 @@ __all__ = [
     "RestApi",
     "Route",
     "ShardManager",
+    "Tracer",
     "feed",
     "shard_for_guild",
     "use",

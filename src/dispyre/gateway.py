@@ -8,6 +8,7 @@ import random
 import sys
 import time
 from collections import deque
+from contextlib import ExitStack
 from dataclasses import KW_ONLY, dataclass, field
 from typing import TYPE_CHECKING, NotRequired, TypedDict
 
@@ -35,7 +36,7 @@ if TYPE_CHECKING:
         UpdateVoiceState,
     )
     from dispyre.jsontypes import JsonValue
-    from dispyre.protocols import EventHandler, GatewayTransport
+    from dispyre.protocols import EventHandler, GatewayTransport, Tracer
     from dispyre.sharding import IdentifyLimiter
 
 __all__ = ["GATEWAY_URL", "Gateway"]
@@ -108,6 +109,8 @@ class Gateway:
     """Times the send limit. Replace in tests."""
     shard: tuple[int, int] | None = None
     """`(shard_id, shard_count)`, sent in IDENTIFY."""
+    tracers: Sequence[Tracer] = ()
+    """Entered around the handlers of each dispatch."""
     identify_limiter: IdentifyLimiter | None = None
     """Awaited before each IDENTIFY, not before RESUME. `ShardManager` shares one."""
     session_id: str | None = field(default=None, init=False)
@@ -266,8 +269,11 @@ class Gateway:
         if isinstance(payload, Ready):
             self.session_id = payload.session_id
             self.resume_url = payload.resume_gateway_url
-        for handler in self.handlers:
-            await handler(name, payload)
+        with ExitStack() as stack:
+            for tracer in self.tracers:
+                stack.enter_context(tracer.trace("dispatch", name))
+            for handler in self.handlers:
+                await handler(name, payload)
 
     def _reset(self) -> None:
         self.session_id = None
