@@ -13,11 +13,33 @@ partial = PartialGuild(id=guild_id)
 guild = await partial.fetch()  # a full Guild
 ```
 
-Creating a `Client` with resolvers also sets them as the ones `fetch` uses, so there is no
-second call. `client.resolve(partial)` does the same thing without the global.
+Creating a `Client` with resolvers also makes them the ones `fetch` uses, so there is no
+second call. `client.resolve(partial)` does the same thing without the active resolver.
 
 `Resolver` fetches through the client's REST API, so build it without an `api`. The client
 binds it for you.
+
+## Several clients
+
+Only the first client with resolvers becomes the active one. A later client does not replace
+it, so `fetch()` keeps going through the first. The same holds for a resolver you made
+active with `dispyre.use`: a client created after it leaves it in place. `client.resolver` holds a client's bound
+resolvers. Pass it to `fetch`, or make it active for a block with `dispyre.use`, which puts
+the previous resolver back when the block ends.
+
+```python
+import dispyre
+
+other = Client(requester, resolvers=[Resolver(cache={})])
+
+guild = await partial.fetch()  # through client
+guild = await partial.fetch(resolver=other.resolver)  # through other
+with dispyre.use(other.resolver):
+    guild = await partial.fetch()  # through other
+```
+
+The active resolver lives in a `ContextVar`, so a task copies the one that is active when
+the task is created.
 
 ## A cache for resolved models
 
@@ -76,4 +98,5 @@ it. `client.gateway(...)` passes every event to the resolvers before your own ha
 there is nothing to call.
 
 Without a `Client`, use `dispyre.use(resolver)` once, and call `dispyre.feed(event, payload)`
-in your event loop. Call `use` before you create the tasks that call `fetch`.
+in your event loop. Call `use` before you create the tasks that call `fetch`. Unlike a
+`Client`, `use` always replaces the active resolver. `dispyre.use(None)` clears it.

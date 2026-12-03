@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from dispyre import Client, Resolver
+from dispyre import Client, Resolver, use
 from dispyre.discord.resources import PartialChannel, PartialGuild
 from dispyre.discord.resources._types import Snowflake
 from dispyre.discord.rest import ROUTES
@@ -203,6 +203,21 @@ def test_resolvers_make_fetch_work_without_calling_use() -> None:
     guild = asyncio.run(PartialGuild(id=Snowflake("5")).fetch())
     assert guild.name == "Full"
     assert requester.sent[0]["path"] == {"guild_id": "5"}
+
+
+def test_a_second_client_does_not_replace_the_first_clients_resolver() -> None:
+    async def one_task() -> list[str]:
+        Client(Recorder(answer=guild_json("5", "First")), resolvers=[Resolver()])
+        other = Client(Recorder(answer=guild_json("5", "Second")), resolvers=[Resolver()])
+        partial = PartialGuild(id=Snowflake("5"))
+        names = [(await partial.fetch()).name]
+        with use(other.resolver):
+            names.append((await partial.fetch()).name)
+        names.append((await partial.fetch()).name)
+        names.append((await partial.fetch(resolver=other.resolver)).name)
+        return names
+
+    assert asyncio.run(one_task()) == ["First", "Second", "First", "Second"]
 
 
 def test_the_resolver_cache_is_shared_through_bind() -> None:

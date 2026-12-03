@@ -62,7 +62,7 @@ def render_resolvers(mapping: dict[str, list[Mapped]]) -> str:
         "from __future__ import annotations\n\n"
         f"from dispyre.discord.resources import {', '.join(names)}\n"
         "from dispyre.discord.rest import routes\n"
-        "from dispyre.partial import Resolution\n\n"
+        "from dispyre.resolve import Resolution\n\n"
         f"RESOLVERS: dict[type, tuple[Resolution, ...]] = {{\n{entries}}}\n"
     )
 
