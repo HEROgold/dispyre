@@ -16,6 +16,17 @@ if TYPE_CHECKING:
     from dispyre.jsontypes import JsonObject
 
 
+@dataclass(kw_only=True)
+class Inner:
+    size: int
+
+
+@dataclass(kw_only=True)
+class Outer:
+    name: str
+    inner: Inner
+
+
 def test_reads_discords_error_object() -> None:
     body: JsonObject = {
         "code": 50035,
@@ -60,17 +71,6 @@ def test_429_is_rate_limited() -> None:
     assert error.retry_after == 1.5  # noqa: PLR2004
     assert error.is_global
     assert isinstance(error, DiscordError)
-
-
-@dataclass(kw_only=True)
-class Inner:
-    size: int
-
-
-@dataclass(kw_only=True)
-class Outer:
-    name: str
-    inner: Inner
 
 
 def test_missing_required_key_raises_decode_error() -> None:

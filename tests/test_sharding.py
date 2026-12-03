@@ -23,6 +23,17 @@ from tests.test_gateway import (
 SHARD_BITS = 22
 
 
+class Waits(IdentifyLimiter):
+    """Records the shard ids it was asked about instead of waiting."""
+
+    def __init__(self) -> None:
+        super().__init__(1)
+        self.shards: list[int] = []
+
+    async def wait(self, shard_id: int) -> None:
+        self.shards.append(shard_id)
+
+
 def gateway_info(*, shards: int = 3, remaining: int = 999, max_concurrency: int = 16) -> Recorder:
     return Recorder(
         answers={
@@ -80,17 +91,6 @@ def test_the_limiter_lets_different_buckets_go_together() -> None:
 
     asyncio.run(main())
     assert waits == []
-
-
-class Waits(IdentifyLimiter):
-    """Records the shard ids it was asked about instead of waiting."""
-
-    def __init__(self) -> None:
-        super().__init__(1)
-        self.shards: list[int] = []
-
-    async def wait(self, shard_id: int) -> None:
-        self.shards.append(shard_id)
 
 
 def test_every_identify_waits_for_the_limiter_but_a_resume_does_not() -> None:

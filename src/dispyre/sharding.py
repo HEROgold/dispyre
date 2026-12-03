@@ -24,11 +24,6 @@ IDENTIFY_INTERVAL = 5.0
 """Seconds between two IDENTIFY frames in one bucket."""
 
 
-def shard_for_guild(guild_id: str | int, shard_count: int) -> int:
-    """Return the shard that receives events for `guild_id`."""
-    return (int(guild_id) >> 22) % shard_count
-
-
 class IdentifyLimiter:
     """Spaces IDENTIFY frames 5 seconds apart within a bucket, `shard_id % max_concurrency`."""
 
@@ -128,3 +123,8 @@ class ShardManager:
         Raises `KeyError` if another process runs that shard.
         """
         return self.shards[shard_for_guild(guild_id, self._count)]
+
+
+def shard_for_guild(guild_id: str | int, shard_count: int) -> int:
+    """Return the shard that receives events for `guild_id`."""
+    return (int(guild_id) >> 22) % shard_count
