@@ -170,6 +170,24 @@ class ResolverChain:
             resolver.feed(event, payload)
 
 
+@dataclass(frozen=True)
+class Binding:
+    """What `use` returns. Leaving it as a `with` block restores the resolver before `use`."""
+
+    token: Token[PartialResolver | None]
+
+    def __enter__(self) -> Self:
+        """Return this binding."""
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        """Restore the resolver that was active before `use`."""
+        _active.reset(self.token)
+
+
+_active: ContextVar[PartialResolver | None] = ContextVar("dispyre_resolver", default=None)
+
+
 def merge(entry: F, partial: Partial[F]) -> F:
     """Return a copy of `entry` with the fields `partial` sets. `entry` is not changed.
 
@@ -186,24 +204,6 @@ def merge(entry: F, partial: Partial[F]) -> F:
     }
     # `replace` returns the type it is given, and the check above made `entry` a dataclass.
     return cast("F", dataclasses.replace(cast("DataclassInstance", entry), **changes))
-
-
-_active: ContextVar[PartialResolver | None] = ContextVar("dispyre_resolver", default=None)
-
-
-@dataclass(frozen=True)
-class Binding:
-    """What `use` returns. Leaving it as a `with` block restores the resolver before `use`."""
-
-    token: Token[PartialResolver | None]
-
-    def __enter__(self) -> Self:
-        """Return this binding."""
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        """Restore the resolver that was active before `use`."""
-        _active.reset(self.token)
 
 
 def use(resolver: PartialResolver | None) -> Binding:
