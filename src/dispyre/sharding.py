@@ -1,0 +1,128 @@
+"""Sharding: one `Gateway` per shard, started within Discord's identify limits."""
+
+from __future__ import annotations
+
+import asyncio
+import random
+import time
+from dataclasses import KW_ONLY, dataclass, field
+from typing import TYPE_CHECKING
+
+from dispyre.gateway import Gateway
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable, Sequence
+
+    from dispyre.discord.events.gateway import GatewayIntents
+    from dispyre.discord.events.gateway_events import UpdatePresence
+    from dispyre.discord.rest.client import RestApi
+    from dispyre.protocols import EventHandler, GatewayTransport
+
+__all__ = ["IDENTIFY_INTERVAL", "IdentifyLimiter", "ShardManager", "shard_for_guild"]
+
+IDENTIFY_INTERVAL = 5.0
+"""Seconds between two IDENTIFY frames in one bucket."""
+
+
+def shard_for_guild(guild_id: str | int, shard_count: int) -> int:
+    """Return the shard that receives events for `guild_id`."""
+    return (int(guild_id) >> 22) % shard_count
+
+
+class IdentifyLimiter:
+    """Spaces IDENTIFY frames 5 seconds apart within a bucket, `shard_id % max_concurrency`."""
+
+    def __init__(
+        self,
+        max_concurrency: int,
+        *,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """Set the number of buckets from `max_concurrency`."""
+        self.max_concurrency = max_concurrency
+        self.sleep = sleep
+        self.clock = clock
+        self._locks = [asyncio.Lock() for _ in range(max_concurrency)]
+        self._last: list[float | None] = [None] * max_concurrency
+
+    async def wait(self, shard_id: int) -> None:
+        """Return when `shard_id` may send IDENTIFY, and count that send."""
+        bucket = shard_id % self.max_concurrency
+        async with self._locks[bucket]:
+            last = self._last[bucket]
+            if last is not None and (delay := last + IDENTIFY_INTERVAL - self.clock()) > 0:
+                await self.sleep(delay)
+            self._last[bucket] = self.clock()
+
+
+@dataclass
+class ShardManager:
+    """Runs one `Gateway` per shard. One fatal error in a shard stops the others."""
+
+    api: RestApi
+    transports: Callable[[], GatewayTransport]
+    """Called once per shard. Each shard needs its own connection."""
+    token: str
+    intents: GatewayIntents | int
+    _: KW_ONLY
+    handlers: Sequence[EventHandler] = ()
+    shard_count: int | None = None
+    """`None` uses the count Discord recommends."""
+    shard_ids: Sequence[int] | None = None
+    """`None` runs every shard. Give a subset to split the shards across processes."""
+    presence: UpdatePresence | None = None
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
+    jitter: Callable[[], float] = random.random
+    clock: Callable[[], float] = time.monotonic
+    shards: dict[int, Gateway] = field(default_factory=dict, init=False)
+    _count: int = field(default=0, init=False)
+
+    async def run(self) -> None:
+        """Run every shard until `close`.
+
+        Raises `RuntimeError` when the session start limit can't cover the shards, because
+        spending it all resets the token.
+        """
+        info = await self.api.get_bot_gateway()
+        self._count = self.shard_count or info.shards
+        ids = list(range(self._count) if self.shard_ids is None else self.shard_ids)
+        limit = info.session_start_limit
+        if limit.remaining < len(ids):
+            msg = (
+                f"{len(ids)} shards need {len(ids)} session starts, but only {limit.remaining} "
+                f"of {limit.total} remain. They reset in {limit.reset_after} ms."
+            )
+            raise RuntimeError(msg)
+        url = f"{info.url}/?v=10&encoding=json"
+        limiter = IdentifyLimiter(limit.max_concurrency, sleep=self.sleep, clock=self.clock)
+        self.shards = {
+            shard_id: Gateway(
+                self.transports(),
+                self.token,
+                self.intents,
+                handlers=self.handlers,
+                url=url,
+                presence=self.presence,
+                jitter=self.jitter,
+                sleep=self.sleep,
+                clock=self.clock,
+                shard=(shard_id, self._count),
+                identify_limiter=limiter,
+            )
+            for shard_id in ids
+        }
+        async with asyncio.TaskGroup() as group:
+            for gateway in self.shards.values():
+                group.create_task(gateway.run())
+
+    async def close(self) -> None:
+        """Close every shard."""
+        await asyncio.gather(*(gateway.close() for gateway in self.shards.values()))
+
+    def shard_for(self, guild_id: str | int) -> Gateway:
+        """Return the gateway that receives events for `guild_id`.
+
+        Raises `KeyError` if another process runs that shard.
+        """
+        return self.shards[shard_for_guild(guild_id, self._count)]

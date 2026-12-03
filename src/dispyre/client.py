@@ -11,11 +11,13 @@ from dispyre.discord.rest.client import RestApi
 from dispyre.discord.rest.routes import ROUTES
 from dispyre.gateway import Gateway
 from dispyre.resolve import ResolverChain, use
+from dispyre.sharding import ShardManager
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     from dispyre.discord.events.gateway import GatewayIntents
+    from dispyre.discord.events.gateway_events import UpdatePresence
     from dispyre.discord.rest.route import Requester, Route
     from dispyre.jsontypes import JsonValue, PathParams, QueryParams, Response
     from dispyre.partial import F, Partial
@@ -80,6 +82,30 @@ class Client:
         """
         feeding = (self._feed_event,) if self.resolvers else ()
         return Gateway(transport, token, intents, handlers=(*feeding, *handlers))
+
+    def shards(  # noqa: PLR0913
+        self,
+        transports: Callable[[], GatewayTransport],
+        *,
+        token: str,
+        intents: GatewayIntents | int,
+        handlers: Sequence[EventHandler] = (),
+        shard_count: int | None = None,
+        shard_ids: Sequence[int] | None = None,
+        presence: UpdatePresence | None = None,
+    ) -> ShardManager:
+        """Like `gateway`, for several shards. `transports` makes one transport per shard."""
+        feeding = (self._feed_event,) if self.resolvers else ()
+        return ShardManager(
+            self.rest,
+            transports,
+            token,
+            intents,
+            handlers=(*feeding, *handlers),
+            shard_count=shard_count,
+            shard_ids=shard_ids,
+            presence=presence,
+        )
 
     async def resolve(self, partial: Partial[F], **parents: str) -> F:
         """Resolve with the first resolver that can. Raises `TypeError` if none can."""

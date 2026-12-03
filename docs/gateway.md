@@ -119,3 +119,34 @@ await gateway.update_presence(UpdatePresence(since=None, activities=[], status="
 Discord closes a connection that sends more than 120 frames in 60 seconds. The gateway waits
 instead once 110 frames other than heartbeats went out in the last 60 seconds, which leaves
 room for heartbeats. Pass `presence=` to `Gateway` to set the presence in IDENTIFY.
+
+## Sharding
+
+Discord sends a guild's events to shard `(guild_id >> 22) % shard_count`, and requires
+sharding once a bot is in 2,500 guilds. `client.shards` returns a `ShardManager` that runs one
+`Gateway` per shard. `transports` is a function that returns a new transport on each call.
+
+```python
+# not run
+manager = client.shards(
+    WebsocketsTransport,
+    token=token,
+    intents=GatewayIntents.GUILDS,
+    handlers=[log],
+)
+await manager.run()
+```
+
+`run` reads `GET /gateway/bot`, starts the number of shards Discord recommends, and stops all of
+them when one hits a fatal error. It raises `RuntimeError` instead of starting when the session
+start limit is lower than the number of shards, because using it all resets your token.
+
+- `shard_count` sets the count yourself. Keep it the same in every process.
+- `shard_ids` runs a subset, so several processes can split the shards.
+- `manager.shard_for(guild_id)` returns the gateway that holds a guild, for `request_guild_members`
+  and `update_voice_state`. It raises `KeyError` when another process runs that shard.
+
+Discord allows one IDENTIFY per 5 seconds for each bucket `shard_id % max_concurrency`. The
+manager shares one `IdentifyLimiter` between its shards, and every IDENTIFY waits on it,
+including a new session after an invalid session. A RESUME doesn't. `shard_for_guild` does the
+guild math without a manager.

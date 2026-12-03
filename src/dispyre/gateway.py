@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     )
     from dispyre.jsontypes import JsonValue
     from dispyre.protocols import EventHandler, GatewayTransport
+    from dispyre.sharding import IdentifyLimiter
 
 __all__ = ["GATEWAY_URL", "Gateway"]
 
@@ -105,6 +106,10 @@ class Gateway:
     """Sent in IDENTIFY."""
     clock: Callable[[], float] = time.monotonic
     """Times the send limit. Replace in tests."""
+    shard: tuple[int, int] | None = None
+    """`(shard_id, shard_count)`, sent in IDENTIFY."""
+    identify_limiter: IdentifyLimiter | None = None
+    """Awaited before each IDENTIFY, not before RESUME. `ShardManager` shares one."""
     session_id: str | None = field(default=None, init=False)
     resume_url: str | None = field(default=None, init=False)
     sequence: int | None = field(default=None, init=False)
@@ -204,11 +209,14 @@ class Gateway:
                 Resume(token=self.token, session_id=self.session_id, seq=self.sequence),
             )
             return
+        if self.identify_limiter is not None:
+            await self.identify_limiter.wait(self.shard[0] if self.shard else 0)
         await self.send(
             GatewayOpcodes.IDENTIFY,
             Identify(
                 token=self.token,
                 properties=self.properties,
+                shard=list(self.shard) if self.shard else None,
                 presence=self.presence,
                 intents=int(self.intents),
             ),
