@@ -950,10 +950,7 @@ def report(plan: Plan, events: dict[str, EventDef], registry: Registry) -> None:
     print(f"{len(plan.models)} models, {len(plan.aliases)} aliases -> {OUTPUT_DIR}")
     for line in plan.skipped:
         print(f"skipped {line}")
-    if registry.unresolved:
-        print(f"\n{sum(registry.unresolved.values())} unresolved types:")
-        for text, count in sorted(registry.unresolved.items(), key=lambda kv: -kv[1]):
-            print(f"  {count:3}x  {text}")
+    registry.report_unresolved()
 
 
 def main() -> None:

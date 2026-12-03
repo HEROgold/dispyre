@@ -703,12 +703,7 @@ def report(plan: Plan, registry: Registry) -> None:
         print(f"skipped {line}")
     for line in plan.notes:
         print(f"note: {line}")
-    if registry.unresolved:
-        print(
-            f"\n{sum(registry.unresolved.values())} unresolved types (emitted as Any / dict[str, Any]):"
-        )
-        for text, count in sorted(registry.unresolved.items(), key=lambda kv: -kv[1]):
-            print(f"  {count:3}x  {text}")
+    registry.report_unresolved(" (emitted as Any / dict[str, Any])")
 
 
 def main() -> None:

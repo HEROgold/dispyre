@@ -252,11 +252,7 @@ def report(per_page: dict[str, list[Item]], skipped: list[str], registry: Regist
     print(f"\n{len(per_page)} pages: {summary} ({partials} partials) -> {OUTPUT_DIR}")
     for line in skipped:
         print(f"skipped {line}")
-    if registry.unresolved:
-        total = sum(registry.unresolved.values())
-        print(f"\n{total} unresolved types (emitted as Any / dict[str, Any]):")
-        for text, count in sorted(registry.unresolved.items(), key=lambda kv: -kv[1]):
-            print(f"  {count:3}x  {text}")
+    registry.report_unresolved(" (emitted as Any / dict[str, Any])")
 
 
 def main() -> None:
