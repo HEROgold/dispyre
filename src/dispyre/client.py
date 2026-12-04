@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from dispyre.discord.rest.client import RestApi
 from dispyre.discord.rest.routes import ROUTES
 from dispyre.gateway import Gateway
-from dispyre.resolve import ResolverChain, resolve, use_if_unset
+from dispyre.resolve import ResolverChain, resolve
 from dispyre.sharding import ShardManager
 
 if TYPE_CHECKING:
@@ -48,9 +48,9 @@ class Client:
        parameters stays, so give those caches a TTL.
 
     Resolvers are bound to `client.rest`, so build them without an `api`. `client.resolver`
-    chains them. When no resolver is active yet, passing any makes `client.resolver` the
-    active one, so `partial.fetch()` uses it. A later client leaves it in place: use
-    `with dispyre.use(client.resolver):` or `fetch(resolver=client.resolver)` for that one.
+    chains them, and `client.resolve(partial)` uses it. Creating a client changes no global
+    state: for `partial.fetch()`, call `dispyre.use(client.resolver)` or pass
+    `fetch(resolver=client.resolver)`.
 
     A client is frozen, and it keeps the lists you pass as tuples, because `rest` and
     `resolver` are built from them once. Build a new `Client` to change them.
@@ -75,8 +75,6 @@ class Client:
         object.__setattr__(
             self, "resolver", ResolverChain(tuple(r.bind(rest) for r in self.resolvers))
         )
-        if self.resolvers:
-            use_if_unset(self.resolver)
 
     def feed(self, event: str, payload: object) -> None:
         """Pass a gateway event to the resolvers."""
