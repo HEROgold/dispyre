@@ -206,24 +206,32 @@ def test_events_reach_every_resolver() -> None:
     assert one.fed == two.fed == [("GUILD_UPDATE", "payload")]
 
 
-def test_resolvers_make_fetch_work_without_calling_use() -> None:
+def test_creating_a_client_with_resolvers_activates_nothing() -> None:
+    Client(Recorder(answer=guild_json("5", "Full")), resolvers=[Resolver()])
+    with pytest.raises(RuntimeError, match="No resolver is active"):
+        asyncio.run(PartialGuild(id=Snowflake("5")).fetch())
+
+
+def test_fetch_uses_the_client_resolver_once_use_makes_it_active() -> None:
     requester = Recorder(answer=guild_json("5", "Full"))
-    Client(requester, resolvers=[Resolver()])
-    guild = asyncio.run(PartialGuild(id=Snowflake("5")).fetch())
+    client = Client(requester, resolvers=[Resolver()])
+    with use(client.resolver):
+        guild = asyncio.run(PartialGuild(id=Snowflake("5")).fetch())
     assert guild.name == "Full"
     assert requester.sent[0]["path"] == {"guild_id": "5"}
 
 
-def test_a_second_client_does_not_replace_the_first_clients_resolver() -> None:
+def test_each_client_resolves_only_where_it_is_named() -> None:
     async def one_task() -> list[str]:
-        Client(Recorder(answer=guild_json("5", "First")), resolvers=[Resolver()])
-        other = Client(Recorder(answer=guild_json("5", "Second")), resolvers=[Resolver()])
+        first = Client(Recorder(answer=guild_json("5", "First")), resolvers=[Resolver()])
+        second = Client(Recorder(answer=guild_json("5", "Second")), resolvers=[Resolver()])
         partial = PartialGuild(id=Snowflake("5"))
-        names = [(await partial.fetch()).name]
-        with use(other.resolver):
+        with use(first.resolver):
+            names = [(await partial.fetch()).name]
+            with use(second.resolver):
+                names.append((await partial.fetch()).name)
             names.append((await partial.fetch()).name)
-        names.append((await partial.fetch()).name)
-        names.append((await partial.fetch(resolver=other.resolver)).name)
+        names.append((await partial.fetch(resolver=second.resolver)).name)
         return names
 
     assert asyncio.run(one_task()) == ["First", "Second", "First", "Second"]
@@ -239,7 +247,9 @@ def test_the_resolver_cache_is_shared_through_bind() -> None:
     assert cache
 
 
-def test_a_client_without_resolvers_leaves_use_alone() -> None:
-    Client(Recorder())
-    with pytest.raises(RuntimeError, match="No resolver is active"):
-        asyncio.run(PartialGuild(id=Snowflake("5")).fetch())
+def test_a_client_leaves_the_active_resolver_in_place() -> None:
+    outer = Resolver(Recorder(answer=guild_json("5", "Outer")))
+    with use(outer):
+        Client(Recorder(answer=guild_json("5", "Client")), resolvers=[Resolver()])
+        guild = asyncio.run(PartialGuild(id=Snowflake("5")).fetch())
+    assert guild.name == "Outer"
