@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 __all__ = ["Client"]
 
 
-@dataclass
+@dataclass(frozen=True)
 class Client:
     """Your `Requester`, with caches, rate limiters and partial resolvers around it.
 
@@ -51,6 +51,9 @@ class Client:
     chains them. When no resolver is active yet, passing any makes `client.resolver` the
     active one, so `partial.fetch()` uses it. A later client leaves it in place: use
     `with dispyre.use(client.resolver):` or `fetch(resolver=client.resolver)` for that one.
+
+    A client is frozen, and it keeps the lists you pass as tuples, because `rest` and
+    `resolver` are built from them once. Build a new `Client` to change them.
     """
 
     requester: Requester
@@ -63,9 +66,15 @@ class Client:
     resolver: ResolverChain = field(init=False)
 
     def __post_init__(self) -> None:
-        """Bind the resolvers to `rest`."""
-        self.rest = _Pipeline(self)
-        self.resolver = ResolverChain(tuple(r.bind(self.rest) for r in self.resolvers))
+        """Copy the lists into tuples and bind the resolvers to `rest`."""
+        # `frozen=True` blocks plain assignment, so `__post_init__` sets fields this way.
+        for name in ("caches", "rate_limiters", "resolvers", "tracers"):
+            object.__setattr__(self, name, tuple(getattr(self, name)))
+        rest = _Pipeline(self)
+        object.__setattr__(self, "rest", rest)
+        object.__setattr__(
+            self, "resolver", ResolverChain(tuple(r.bind(rest) for r in self.resolvers))
+        )
         if self.resolvers:
             use_if_unset(self.resolver)
 
@@ -85,9 +94,8 @@ class Client:
 
         `token` is a parameter because the client doesn't hold it. Your `Requester` does.
         """
-        feeding = (self._feed_event,) if self.resolvers else ()
         return Gateway(
-            transport, token, intents, handlers=(*feeding, *handlers), tracers=self.tracers
+            transport, token, intents, handlers=self._handlers(handlers), tracers=self.tracers
         )
 
     def shards(  # noqa: PLR0913
@@ -102,13 +110,12 @@ class Client:
         presence: UpdatePresence | None = None,
     ) -> ShardManager:
         """Like `gateway`, for several shards. `transports` makes one transport per shard."""
-        feeding = (self._feed_event,) if self.resolvers else ()
         return ShardManager(
             self.rest,
             transports,
             token,
             intents,
-            handlers=(*feeding, *handlers),
+            handlers=self._handlers(handlers),
             shard_count=shard_count,
             shard_ids=shard_ids,
             presence=presence,
@@ -121,6 +128,11 @@ class Client:
 
     async def _feed_event(self, event: str, payload: object, /) -> None:
         self.feed(event, payload)
+
+    def _handlers(self, handlers: Sequence[EventHandler]) -> tuple[EventHandler, ...]:
+        """Put the resolver feed first, so handlers read a current cache."""
+        feeding = (self._feed_event,) if self.resolver.resolvers else ()
+        return (*feeding, *handlers)
 
 
 class _Pipeline(RestApi):
