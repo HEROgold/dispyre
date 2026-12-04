@@ -1,6 +1,14 @@
 """Resolves partials into full models and feeds gateway events to the resolvers.
 
 `resolve` and `feed` are the entry points. `Partial.fetch` and `Client` both go through them.
+
+Import cycle: the generated models subclass `Partial`, `Partial.fetch` calls `resolve` here,
+and this module reads `resolvers.RESOLVERS`, which imports the generated models. The functions
+below import `RESOLVERS`, the resource models and `decode` inside their bodies to break that
+cycle, and so that `import dispyre` doesn't load every model table. This is deliberate and
+works. A possible cleanup is to route the three `RESOLVERS` imports through one cached
+`_table()` helper, so the cycle is broken in one place. Moving `fetch` off the models would
+remove the cycle entirely, but it changes the public API, so it isn't planned.
 """
 
 from __future__ import annotations
