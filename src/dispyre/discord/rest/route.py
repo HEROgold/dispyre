@@ -12,7 +12,9 @@ if TYPE_CHECKING:
 
     from dispyre.jsontypes import Hint, JsonValue, PathParams, QueryParams, QueryValue, Response
 
-BASE_URL = "https://discord.com/api/v10"
+API_VERSION = 10
+"""The Discord API version for REST and the gateway. Change it here only."""
+BASE_URL = f"https://discord.com/api/v{API_VERSION}"
 
 
 @dataclass(frozen=True, slots=True)

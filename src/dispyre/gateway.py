@@ -21,6 +21,7 @@ from dispyre.discord.events.gateway_events import (
     Resume,
 )
 from dispyre.discord.events.registry import RECEIVE_EVENTS, SEND_EVENTS, ReceiveEvent, SendEvent
+from dispyre.discord.rest.route import API_VERSION
 from dispyre.discord.topics import GatewayCloseEventCodes, GatewayOpcodes
 from dispyre.protocols import GatewayClosed
 
@@ -39,9 +40,15 @@ if TYPE_CHECKING:
     from dispyre.protocols import EventHandler, GatewayTransport, Tracer
     from dispyre.sharding import IdentifyLimiter
 
-__all__ = ["GATEWAY_URL", "Gateway"]
+__all__ = ["GATEWAY_URL", "Gateway", "gateway_url"]
 
-GATEWAY_URL = "wss://gateway.discord.gg/?v=10&encoding=json"
+
+def gateway_url(base: str) -> str:
+    """Add the API version and JSON encoding to a gateway address such as `info.url`."""
+    return f"{base}/?v={API_VERSION}&encoding=json"
+
+
+GATEWAY_URL = gateway_url("wss://gateway.discord.gg")
 
 _FATAL = frozenset(
     {
