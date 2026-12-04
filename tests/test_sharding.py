@@ -93,6 +93,56 @@ def test_the_limiter_lets_different_buckets_go_together() -> None:
     assert waits == []
 
 
+@pytest.mark.parametrize("value", [0, -1, True, 1.5])
+def test_the_limiter_refuses_a_concurrency_below_one_or_not_an_int(value: object) -> None:
+    with pytest.raises(ValueError, match="at least 1"):
+        IdentifyLimiter(value)  # ty: ignore[invalid-argument-type]  # pyrefly: ignore[bad-argument-type]
+    limiter = IdentifyLimiter(2)
+    with pytest.raises(ValueError, match="at least 1"):
+        limiter.max_concurrency = value  # ty: ignore[invalid-assignment]  # pyrefly: ignore[bad-assignment]
+    assert limiter.max_concurrency == 2  # noqa: PLR2004
+
+
+def test_growing_the_limiter_carries_the_latest_identify_into_every_bucket() -> None:
+    now = [0.0]
+    waits: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        now[0] += seconds
+
+    limiter = IdentifyLimiter(1, sleep=sleep, clock=lambda: now[0])
+
+    async def main() -> None:
+        await limiter.wait(0)
+        limiter.max_concurrency = 2
+        now[0] += 1
+        await limiter.wait(1)
+
+    asyncio.run(main())
+    assert limiter.max_concurrency == 2  # noqa: PLR2004
+    assert waits == [4]
+
+
+def test_shrinking_the_limiter_during_a_wait_still_counts_the_identify() -> None:
+    now = [0.0]
+    limiter: IdentifyLimiter
+
+    async def sleep(seconds: float) -> None:
+        limiter.max_concurrency = 1
+        now[0] += seconds
+
+    limiter = IdentifyLimiter(4, sleep=sleep, clock=lambda: now[0])
+
+    async def main() -> None:
+        await limiter.wait(3)
+        await limiter.wait(3)
+
+    asyncio.run(main())
+    assert limiter.max_concurrency == 1
+    assert limiter._last == [5.0]  # noqa: SLF001
+
+
 def test_every_identify_waits_for_the_limiter_but_a_resume_does_not() -> None:
     transport = FakeTransport(
         [frame(HELLO), frame(READY), frame({"op": GatewayOpcodes.INVALID_SESSION, "d": False})],
