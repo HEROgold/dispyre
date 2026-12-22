@@ -220,15 +220,6 @@ def current() -> PartialResolver | None:
     return _active.get()
 
 
-def use_if_unset(resolver: PartialResolver) -> None:
-    """Make `resolver` active unless one already is.
-
-    `Client` calls it, so a second client doesn't replace the first one's resolver.
-    """
-    if current() is None:
-        use(resolver)
-
-
 async def resolve(
     partial: Partial[F], resolver: PartialResolver | None = None, /, **parents: str
 ) -> F:

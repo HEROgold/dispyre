@@ -63,7 +63,7 @@ class Recorder(RestApi):
 
 @pytest.fixture(autouse=True)
 def _reset_active_resolver() -> Iterator[None]:
-    """Forget the resolver a test or `Client` made active, so tests don't see each other's."""
+    """Forget the resolver a test made active with `use`, so tests don't see each other's."""
     from dispyre import use  # noqa: PLC0415
 
     with use(None):

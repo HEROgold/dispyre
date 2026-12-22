@@ -32,7 +32,7 @@ client = Client(
     requester,
     caches=[cache],  # answer repeated GETs without sending them
     rate_limiters=[spacing, concurrency],  # hold requests back
-    resolvers=[Resolver(cache={})],  # await partial.fetch() gives the full model
+    resolvers=[Resolver(cache={})],  # client.resolve(partial) gives the full model
 )
 gateway = client.gateway(transport, token=token, intents=intents, handlers=[on_event])
 ```
