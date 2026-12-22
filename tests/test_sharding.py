@@ -99,7 +99,7 @@ def test_the_limiter_refuses_a_concurrency_below_one_or_not_an_int(value: object
         IdentifyLimiter(value)  # ty: ignore[invalid-argument-type]  # pyrefly: ignore[bad-argument-type]
     limiter = IdentifyLimiter(2)
     with pytest.raises(ValueError, match="at least 1"):
-        limiter.max_concurrency = value  # ty: ignore[invalid-assignment]  # pyrefly: ignore[bad-assignment]
+        limiter.max_concurrency = value  # ty: ignore[invalid-assignment]  # pyrefly: ignore[bad-argument-type]
     assert limiter.max_concurrency == 2  # noqa: PLR2004
 
 
