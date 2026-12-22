@@ -34,41 +34,32 @@ class IdentifyLimiter:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        """Set the number of buckets from `max_concurrency`. Raises `ValueError` below 1."""
+        """Make `max_concurrency` buckets. Raises `ValueError` unless it is an `int` above 0."""
+        if (
+            isinstance(max_concurrency, bool)
+            or not isinstance(max_concurrency, int)
+            or max_concurrency < 1
+        ):
+            msg = f"max_concurrency must be an int of at least 1, got {max_concurrency!r}"
+            raise ValueError(msg)
         self.sleep = sleep
         self.clock = clock
-        self._locks: list[asyncio.Lock] = []
-        self._last: list[float | None] = []
-        self.max_concurrency = max_concurrency
+        self._locks = tuple(asyncio.Lock() for _ in range(max_concurrency))
+        self._last: list[float | None] = [None] * max_concurrency
 
     @property
     def max_concurrency(self) -> int:
-        """The number of buckets. Discord sends it as `session_start_limit.max_concurrency`."""
+        """The number of buckets. Read-only: a resize could let two IDENTIFY frames out at once."""
         return len(self._locks)
-
-    @max_concurrency.setter
-    def max_concurrency(self, value: int) -> None:
-        """Rebuild the buckets. Raises `ValueError` unless `value` is an `int` of at least 1.
-
-        Every new bucket starts from the latest IDENTIFY of any old bucket, so a resize can
-        delay the next IDENTIFY by up to 5 seconds but never lets one through early. A `wait`
-        already in progress finishes under its old bucket's lock.
-        """
-        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-            msg = f"max_concurrency must be an int of at least 1, got {value!r}"
-            raise ValueError(msg)
-        latest = max((t for t in self._last if t is not None), default=None)
-        self._locks = [asyncio.Lock() for _ in range(value)]
-        self._last = [latest] * value
 
     async def wait(self, shard_id: int) -> None:
         """Return when `shard_id` may send IDENTIFY, and count that send."""
-        async with self._locks[shard_id % self.max_concurrency]:
-            last = self._last[shard_id % self.max_concurrency]
+        bucket = shard_id % self.max_concurrency
+        async with self._locks[bucket]:
+            last = self._last[bucket]
             if last is not None and (delay := last + IDENTIFY_INTERVAL - self.clock()) > 0:
                 await self.sleep(delay)
-            # Index again: `max_concurrency` may have changed during the sleep.
-            self._last[shard_id % self.max_concurrency] = self.clock()
+            self._last[bucket] = self.clock()
 
 
 @dataclass
