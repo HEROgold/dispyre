@@ -191,6 +191,15 @@ def test_no_resolver_for_a_partial_is_a_type_error() -> None:
         asyncio.run(client.resolve(object()))  # ty: ignore[invalid-argument-type]  # pyrefly: ignore[bad-argument-type]
 
 
+def test_a_client_cannot_drift_from_the_resolvers_it_was_built_with() -> None:
+    resolvers = [Resolves(PartialGuild, object())]
+    client = Client(Recorder(), resolvers=resolvers)
+    with pytest.raises(AttributeError):
+        client.resolvers = []  # ty: ignore[invalid-assignment]  # pyrefly: ignore[read-only]
+    resolvers.append(Resolves(PartialChannel, object()))
+    assert len(client.resolvers) == len(client.resolver.resolvers) == 1
+
+
 def test_events_reach_every_resolver() -> None:
     one, two = Resolves(PartialGuild, 1), Resolves(PartialGuild, 2)
     Client(Recorder(), resolvers=[one, two]).feed("GUILD_UPDATE", "payload")
