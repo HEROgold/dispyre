@@ -34,12 +34,23 @@ class IdentifyLimiter:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        """Set the number of buckets from `max_concurrency`."""
-        self.max_concurrency = max_concurrency
+        """Make `max_concurrency` buckets. Raises `ValueError` unless it is an `int` above 0."""
+        if (
+            isinstance(max_concurrency, bool)
+            or not isinstance(max_concurrency, int)
+            or max_concurrency < 1
+        ):
+            msg = f"max_concurrency must be an int of at least 1, got {max_concurrency!r}"
+            raise ValueError(msg)
         self.sleep = sleep
         self.clock = clock
-        self._locks = [asyncio.Lock() for _ in range(max_concurrency)]
+        self._locks = tuple(asyncio.Lock() for _ in range(max_concurrency))
         self._last: list[float | None] = [None] * max_concurrency
+
+    @property
+    def max_concurrency(self) -> int:
+        """The number of buckets. Read-only: a resize could let two IDENTIFY frames out at once."""
+        return len(self._locks)
 
     async def wait(self, shard_id: int) -> None:
         """Return when `shard_id` may send IDENTIFY, and count that send."""

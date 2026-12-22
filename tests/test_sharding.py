@@ -93,6 +93,19 @@ def test_the_limiter_lets_different_buckets_go_together() -> None:
     assert waits == []
 
 
+@pytest.mark.parametrize("value", [0, -1, True, 1.5])
+def test_the_limiter_refuses_a_concurrency_below_one_or_not_an_int(value: object) -> None:
+    with pytest.raises(ValueError, match="at least 1"):
+        IdentifyLimiter(value)  # ty: ignore[invalid-argument-type]  # pyrefly: ignore[bad-argument-type]
+
+
+def test_the_limiter_cannot_be_resized() -> None:
+    limiter = IdentifyLimiter(2)
+    with pytest.raises(AttributeError):
+        limiter.max_concurrency = 3  # ty: ignore[invalid-assignment]  # pyrefly: ignore[read-only]
+    assert limiter.max_concurrency == 2  # noqa: PLR2004
+
+
 def test_every_identify_waits_for_the_limiter_but_a_resume_does_not() -> None:
     transport = FakeTransport(
         [frame(HELLO), frame(READY), frame({"op": GatewayOpcodes.INVALID_SESSION, "d": False})],
