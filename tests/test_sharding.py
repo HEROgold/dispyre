@@ -223,6 +223,14 @@ def test_the_manager_refuses_when_the_session_limit_is_too_low() -> None:
     with pytest.raises(RuntimeError, match=r"only 2 of 1000 remain.*5000"):
         asyncio.run(manager.run())
     assert manager.shards == {}
+    with pytest.raises(RuntimeError, match="has not built the shards"):
+        manager.shard_for(123)
+
+
+def test_routing_a_guild_before_run_names_the_missing_shard_count() -> None:
+    manager = ShardManager(gateway_info(), FakeTransport, "token", 0)
+    with pytest.raises(RuntimeError, match="has not built the shards"):
+        manager.shard_for(123)
 
 
 def test_client_shards_feeds_the_resolvers_before_the_handlers() -> None:

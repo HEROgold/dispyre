@@ -72,7 +72,8 @@ class ShardManager:
     jitter: Callable[[], float] = random.random
     clock: Callable[[], float] = time.monotonic
     shards: dict[int, Gateway] = field(default_factory=dict, init=False)
-    _count: int = field(default=0, init=False)
+    _count: int | None = field(default=None, init=False)
+    """Set by `run` once the shards are built. The count can come from Discord."""
 
     async def run(self) -> None:
         """Run every shard until `close`.
@@ -81,8 +82,8 @@ class ShardManager:
         spending it all resets the token.
         """
         info = await self.api.get_bot_gateway()
-        self._count = self.shard_count or info.shards
-        ids = list(range(self._count) if self.shard_ids is None else self.shard_ids)
+        count = self.shard_count or info.shards
+        ids = list(range(count) if self.shard_ids is None else self.shard_ids)
         limit = info.session_start_limit
         if limit.remaining < len(ids):
             msg = (
@@ -104,11 +105,12 @@ class ShardManager:
                 jitter=self.jitter,
                 sleep=self.sleep,
                 clock=self.clock,
-                shard=(shard_id, self._count),
+                shard=(shard_id, count),
                 identify_limiter=limiter,
             )
             for shard_id in ids
         }
+        self._count = count
         async with asyncio.TaskGroup() as group:
             for gateway in self.shards.values():
                 group.create_task(gateway.run())
@@ -120,8 +122,12 @@ class ShardManager:
     def shard_for(self, guild_id: str | int) -> Gateway:
         """Return the gateway that receives events for `guild_id`.
 
-        Raises `KeyError` if another process runs that shard.
+        Raises `RuntimeError` before `run` has built the shards, and `KeyError` if another
+        process runs that shard.
         """
+        if self._count is None:
+            msg = "ShardManager.run() has not built the shards yet, so the shard count is unknown."
+            raise RuntimeError(msg)
         return self.shards[shard_for_guild(guild_id, self._count)]
 
 
