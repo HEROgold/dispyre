@@ -8,7 +8,7 @@ import time
 from dataclasses import KW_ONLY, dataclass, field
 from typing import TYPE_CHECKING
 
-from dispyre.gateway import Gateway
+from dispyre.gateway import Gateway, gateway_url
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Sequence
@@ -91,7 +91,7 @@ class ShardManager:
                 f"of {limit.total} remain. They reset in {limit.reset_after} ms."
             )
             raise RuntimeError(msg)
-        url = f"{info.url}/?v=10&encoding=json"
+        url = gateway_url(info.url)
         limiter = IdentifyLimiter(limit.max_concurrency, sleep=self.sleep, clock=self.clock)
         self.shards = {
             shard_id: Gateway(
